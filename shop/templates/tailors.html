@@ -2,9 +2,9 @@
 {% block title %}Tailors &middot; Shop management{% endblock %}
 {% block content %}
 <div class="page-heading">
-  <div><p class="eyebrow">Setup</p><h1>Tailors</h1><p>Add the people who receive stitching work. Inactive Tailors remain on earlier orders but are hidden from new assignments.</p></div>
+  <div><h1>Tailors</h1><p>Manage work assignments, wages and payments.</p></div>
 </div>
-<details class="card">
+<details class="card settings-disclosure"{% if error and request.form.get('action') == 'wage' %} open{% endif %}>
   <summary><strong>Tailor wages per piece</strong> · Same for all Tailors</summary>
   <p>These are not customer prices. The rate in effect when marked Stitched is saved permanently.</p>
   {% for category in categories %}
@@ -22,8 +22,8 @@
 {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
 {% if notice %}<div class="alert success" role="status">{{ notice }}</div>{% endif %}
 
-<section class="card" aria-labelledby="add-tailor-heading">
-  <h2 id="add-tailor-heading">Add Tailor</h2>
+<details class="card settings-disclosure"{% if error and request.form.get('action') == 'add' or not tailors %} open{% endif %}>
+  <summary id="add-tailor-heading"><strong>Add Tailor</strong></summary>
   <form method="post" action="{{ url_for('web.tailors') }}" class="filter-grid">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="add">
@@ -31,7 +31,7 @@
     <div class="field"><label for="tailor-mobile">Mobile <span class="optional">optional</span></label><input id="tailor-mobile" name="mobile" maxlength="40" inputmode="tel" autocomplete="tel"></div>
     <div class="form-actions"><button type="submit" class="primary">Add Tailor</button></div>
   </form>
-</section>
+</details>
 
 <section class="card table-card" aria-labelledby="tailor-list-heading">
   <div class="section-heading"><h2 id="tailor-list-heading">Tailor list</h2><span>{{ tailors|length }} record{{ '' if tailors|length == 1 else 's' }}</span></div>

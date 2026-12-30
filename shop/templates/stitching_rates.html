@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Stitching Rates &middot; Tailoring{% endblock %}
 {% block content %}
-<div class="page-heading"><div><p class="eyebrow">Tailoring settings</p><h1>Stitching Rates</h1><p>Each save appends a new effective rate revision. Earlier rates and finalized order snapshots remain unchanged.</p></div></div>
+<div class="page-heading"><div><p class="eyebrow">Settings</p><h1>Stitching Rates</h1><p>Set customer stitching prices. Saved bills keep their original rate.</p></div></div>
+{% include "_settings_tabs.html" %}
 {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
 {% if notice %}<div class="alert success" role="status">{{ notice }}</div>{% endif %}
 <div class="alert attention" role="note"><strong>Other / Custom Item has no default rate.</strong> Its price is entered when its tailoring order is created.</div>

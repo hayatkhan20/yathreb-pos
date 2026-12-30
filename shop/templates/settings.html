@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Settings · Yathreb{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>Settings</h1><p>Manage the shop's products and customer stitching prices.</p></div></div>
+<div class="settings-grid">
+  <a class="settings-option" href="{{ url_for('web.catalogue_page') }}"><strong>Catalogue Management</strong><span>Products, brands, articles, colours and sizes.</span><span class="settings-open">Open catalogue →</span></a>
+  <a class="settings-option" href="{{ url_for('web.stitching_rates') }}"><strong>Stitching Rates</strong><span>Customer prices for each standard garment.</span><span class="settings-open">Open rates →</span></a>
+</div>
+<p class="form-hint">Tailor wages are managed separately under <a href="{{ url_for('web.tailors') }}">Tailors</a>.</p>
+{% endblock %}

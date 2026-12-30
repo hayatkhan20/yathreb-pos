@@ -3,9 +3,8 @@
 {% block content %}
 <div class="page-heading">
   <div>
-    <p class="eyebrow">Customer records</p>
     <h1>Customers</h1>
-    <p>Find a customer by their generated ID, name, or mobile number.</p>
+    <p>One register for product purchases and stitching.</p>
   </div>
 </div>
 
@@ -17,7 +16,7 @@
 {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
 
 <section class="card" aria-labelledby="customer-search-heading">
-  <h2 id="customer-search-heading">Find a customer</h2>
+  <h2 id="customer-search-heading" class="visually-hidden">Find a customer</h2>
   <form method="get" action="{{ url_for('web.customers') }}" class="filter-grid">
     <div class="field">
       <label for="customer-search">Customer ID, name, or mobile</label>
@@ -32,7 +31,6 @@
 
 <details class="card"{% if error and request.method == 'POST' %} open{% endif %}>
   <summary><strong>Add customer</strong></summary>
-  <p class="section-note">A normalized primary mobile already assigned to another customer will be rejected.</p>
   <form method="post" action="{{ url_for('web.customers') }}" class="stacked-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
@@ -55,7 +53,7 @@
       <tbody>{% for customer in customers %}<tr>
         <td><strong>{{ customer.customer_number }}</strong></td><td>{{ customer.name }}</td><td>{{ customer.primary_mobile }}</td>
         <td>{% if customer.alternate_mobile %}{{ customer.alternate_mobile }}{% else %}<span class="empty-copy">Not recorded</span>{% endif %}</td>
-        <td><a href="{{ url_for('web.customer_detail', customer_id=customer.id) }}">View customer</a></td>
+        <td><a href="{{ url_for('web.customer_detail', customer_id=customer.id) }}">Open account</a></td>
       </tr>{% endfor %}</tbody>
     </table></div>
   {% else %}<div class="empty-state"><p>{% if search %}No customers match &ldquo;{{ search }}&rdquo;.{% else %}No customers have been added yet.{% endif %}</p></div>{% endif %}

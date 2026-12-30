@@ -14,10 +14,11 @@
   <div>
     <p class="eyebrow">Inventory</p>
     <h1>Add stock</h1>
-    <p>Choose each parent in order. Only children owned by the current parent are offered.</p>
+    <p>Record opening or incoming stock.</p>
   </div>
   <a class="button secondary" href="{{ url_for('web.catalogue_page', product_id=product_id or '', brand_id=brand_id or '', article_id=article_id or '', colour_id=colour_id or '') }}">Manage catalogue</a>
 </div>
+{% include "_inventory_tabs.html" %}
 
 {% if error %}<div class="alert error" role="alert">{{ error }} The original entry reference is retained so a retry cannot silently add the same entry twice.</div>{% endif %}
 {% if notice %}<div class="alert success" role="status">{{ notice }}{% if saved_variant_id %} <a href="{{ url_for('web.history', variant_id=saved_variant_id) }}">View this combination&rsquo;s history</a>.{% endif %}</div>{% endif %}

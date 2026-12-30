@@ -1,0 +1,5 @@
+<nav class="page-tabs" aria-label="Inventory sections">
+  <a href="{{ url_for('web.index') }}"{% if request.endpoint == 'web.index' %} aria-current="page"{% endif %}>Current Stock</a>
+  <a href="{{ url_for('web.stock') }}"{% if request.endpoint == 'web.stock' %} aria-current="page"{% endif %}>Add Stock</a>
+  <a href="{{ url_for('web.history') }}"{% if request.endpoint == 'web.history' %} aria-current="page"{% endif %}>Stock History</a>
+</nav>

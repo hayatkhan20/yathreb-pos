@@ -1,14 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ tailor.name }} · Tailor account{% endblock %}
 {% block content %}
-<div class="page-heading"><h1>{{ tailor.name }} · Tailor account</h1><a href="{{ url_for('web.tailors') }}">All Tailors</a></div>
+<div class="page-heading"><div><p class="eyebrow"><a href="{{ url_for('web.tailors') }}">Tailors</a> / Account</p><h1>{{ tailor.name }}</h1><p>{{ account.completed }} completed · {{ account.pending }} pending pieces</p></div></div>
+<div class="totals account-summary">
+  <div class="total-card"><span>Earned</span><strong>PKR {{ account.earned|pkr }}</strong></div>
+  <div class="total-card"><span>Paid</span><strong>PKR {{ account.paid|pkr }}</strong></div>
+  <div class="total-card"><span>{{ 'Advance remaining' if account.balance < 0 else 'Amount due' }}</span><strong>PKR {{ account.balance|abs|pkr }}</strong></div>
+</div>
 <section class="card">
-  <dl class="record-grid">
-    <div><dt>Completed / pending pieces</dt><dd>{{ account.completed }} / {{ account.pending }}</dd></div>
-    <div><dt>Earned</dt><dd>PKR {{ account.earned|pkr }}</dd></div>
-    <div><dt>Paid</dt><dd>PKR {{ account.paid|pkr }}</dd></div>
-    <div><dt>{{ 'Advance remaining' if account.balance < 0 else 'Amount due' }}</dt><dd>PKR {{ account.balance|abs|pkr }}</dd></div>
-  </dl>
   <h2>Record payment or advance</h2>
   <form method="post" class="filter-grid">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

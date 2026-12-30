@@ -3,15 +3,19 @@
 {% block content %}
 <div class="page-heading dashboard-heading">
   <div>
-    <p class="eyebrow">Daily counter</p>
     <h1>Dashboard</h1>
-    <p>Start the next sale or open a regular shop task.</p>
+    <p>{{ today }} · Shop overview</p>
   </div>
 </div>
 
+<section class="dashboard-stats totals" aria-label="Today's sales">
+  <div class="total-card"><span>Today's bills</span><strong>{{ totals.bill_count }}</strong></div>
+  <div class="total-card"><span>Today's sales</span><strong>PKR {{ totals.grand_total|pkr }}</strong></div>
+  <div class="total-card"><span>Paid at billing</span><strong>PKR {{ totals.paid_amount|pkr }}</strong></div>
+</section>
 <section class="dashboard-home" aria-label="Essential daily actions">
   <a class="dashboard-primary-link" href="{{ url_for('web.billing') }}" data-dashboard-primary>
-    <span class="eyebrow">Most used</span>
+    <span class="eyebrow">Billing</span>
     <strong>New Sale</strong>
     <span>Start a product, stitching, or combined sale.</span>
   </a>
@@ -21,14 +25,10 @@
     <nav class="dashboard-action-grid" aria-label="Daily work">
       <a class="dashboard-link" href="{{ url_for('web.tailoring_orders') }}"><strong>Orders / Collection</strong><span>Find and manage tailoring orders.</span></a>
       <a class="dashboard-link" href="{{ url_for('web.customers') }}"><strong>Customers</strong><span>Find customer records and measurements.</span></a>
-      <a class="dashboard-link" href="{{ url_for('web.index') }}"><strong>Current Stock</strong><span>Check Product and Brand balances.</span></a>
+      <a class="dashboard-link" href="{{ url_for('web.tailors') }}"><strong>Tailors</strong><span>Work assignments and payments.</span></a>
       <a class="dashboard-link" href="{{ url_for('web.stock') }}"><strong>Add Stock</strong><span>Record incoming stock.</span></a>
     </nav>
   </div>
 </section>
 
-<nav class="dashboard-utility-links" aria-label="Accounts and records">
-  <a href="{{ url_for('web.customer_balances') }}">Balances / Payments</a>
-  <a href="{{ url_for('web.sales_history') }}">Sales &amp; Receipts</a>
-</nav>
 {% endblock %}

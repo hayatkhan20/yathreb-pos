@@ -115,11 +115,15 @@ class ManagementReportingTests(unittest.TestCase):
         page = self.client.get("/dashboard").get_data(as_text=True)
         labels = (
             "Dashboard", "Billing", "Orders / Collection", "Customers",
-            "Current Stock", "Add Stock", "Sales", "Setup",
-            "Catalogue", "Measurements", "Stitching Rates", "Tailors", "Logout",
+            "Tailors", "Inventory", "Sales", "Settings", "Logout",
         )
-        positions = [page.index(f">{label}<") for label in labels]
+        sidebar = page.split('<aside class="sidebar"', 1)[1].split('</aside>', 1)[0]
+        positions = [sidebar.index(f">{label}<") for label in labels]
         self.assertEqual(sorted(positions), positions)
+        for label in ("Current Stock", "Add Stock", "Catalogue", "Measurements", "Stitching Rates"):
+            self.assertNotIn(f">{label}<", sidebar)
+        self.assertIn("Today's bills", page)
+        self.assertIn("Today's sales", page)
         self.assertIn('data-sidebar-toggle', page)
         self.assertIn('aria-controls="management-sidebar"', page)
         self.assertIn('href="/dashboard" aria-current="page">Dashboard</a>', page)
@@ -133,6 +137,20 @@ class ManagementReportingTests(unittest.TestCase):
 
         sales_page = self.client.get("/sales/daily").get_data(as_text=True)
         self.assertIn('href="/sales" aria-current="page">Sales</a>', sales_page)
+
+    def test_inventory_and_settings_hubs(self):
+        self.assertEqual(302, self.client.get("/settings").status_code)
+        self.sign_in()
+        settings = self.client.get("/settings").get_data(as_text=True)
+        for path in ("/catalogue", "/stitching-rates"):
+            self.assertIn(f'href="{path}"', settings)
+            page = self.client.get(path).get_data(as_text=True)
+            self.assertIn('href="/settings" aria-current="page">Settings</a>', page)
+        for path in ("/", "/stock", "/history"):
+            page = self.client.get(path).get_data(as_text=True)
+            self.assertIn('href="/" aria-current="page">Inventory</a>', page)
+            self.assertIn('aria-label="Inventory sections"', page)
+            self.assertIn(f'href="{path}" aria-current="page"', page)
 
     def test_catalogue_shows_hierarchy_before_collapsed_product_management(self):
         _, product, brand_id, colour_id = self.studs_variant()
@@ -289,6 +307,10 @@ class ManagementReportingTests(unittest.TestCase):
         for value in ("PKR 175.00", "PKR 15.00", "PKR 160.00", "PKR 110.00", "PKR 50.00"):
             self.assertIn(value, page)
         self.assertIn("Bill count</span><strong>2", page)
+        dashboard = self.client.get("/dashboard").get_data(as_text=True)
+        self.assertIn("Today's bills</span><strong>2", dashboard)
+        self.assertIn("Today's sales</span><strong>PKR 160.00", dashboard)
+        self.assertIn("Paid at billing</span><strong>PKR 110.00", dashboard)
         prior_day = datetime.now(timezone(timedelta(hours=5))).date() - timedelta(days=1)
         prior = self.client.get("/sales/daily", query_string={"date": prior_day.isoformat()})
         self.assertEqual(200, prior.status_code)

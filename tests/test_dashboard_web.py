@@ -73,7 +73,7 @@ class DashboardWebTests(unittest.TestCase):
         expected_links = {
             "Orders / Collection": "/tailoring",
             "Customers": "/customers",
-            "Current Stock": "/",
+            "Tailors": "/tailors",
             "Add Stock": "/stock",
         }
         for label, destination in expected_links.items():
@@ -81,17 +81,23 @@ class DashboardWebTests(unittest.TestCase):
                 self.assertIn(f'href="{destination}"><strong>{label}</strong>', page)
         self.assertIn('aria-label="Essential daily actions"', page)
         self.assertIn('aria-label="Daily work"', page)
+        self.assertEqual(4, page.count('class="dashboard-link"'))
 
-    def test_dashboard_keeps_accounts_and_sales_as_compact_secondary_links(self):
+    def test_dashboard_uses_shared_navigation_without_redundant_secondary_links(self):
         self.sign_in()
         page = self.client.get("/dashboard").get_data(as_text=True)
-        self.assertIn('aria-label="Accounts and records"', page)
-        self.assertIn('href="/customer-balances">Balances / Payments</a>', page)
-        self.assertIn('href="/sales">Sales &amp; Receipts</a>', page)
+        self.assertNotIn('aria-label="Accounts and records"', page)
+        self.assertIn('href="/">Inventory</a>', page)
+        self.assertIn('href="/sales">Sales</a>', page)
+        self.assertIn('href="/settings">Settings</a>', page)
+        self.assertNotIn('href="/customer-balances"', page)
         self.assertNotIn("Records and Setup", page)
         self.assertNotIn("Daily Sales", page)
         self.assertNotIn("Monthly Sales", page)
         self.assertNotIn("Stock History", page)
+
+        customers = self.client.get("/customers").get_data(as_text=True)
+        self.assertIn('href="/customer-balances">Balances &amp; payments</a>', customers)
 
 
 if __name__ == "__main__":

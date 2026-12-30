@@ -34,12 +34,13 @@
 
 <div class="page-heading">
   <div>
-    <p class="eyebrow">Inventory</p>
+    <p class="eyebrow">Settings</p>
     <h1>Catalogue</h1>
     <p>Open a product, then manage each level beneath its selected parent.</p>
   </div>
   <a class="button primary" href="{{ url_for('web.stock', product_id=product_id or '', brand_id=brand_id or '', article_id=article_id or '', colour_id=colour_id or '', size_id=size_id or '') }}">Add stock</a>
 </div>
+{% include "_settings_tabs.html" %}
 
 {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
 {% if notice %}<div class="alert success" role="status">{{ notice }}</div>{% endif %}

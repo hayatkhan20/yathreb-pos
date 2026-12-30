@@ -7,9 +7,7 @@
 
 <div class="page-heading">
   <div>
-    <p class="eyebrow">Sales</p>
     <h1>Billing</h1>
-    <p>Build one bill from products, stitching services, or both. Recorded stock shortages never prevent a sale.</p>
   </div>
   <a class="button secondary" href="{{ url_for('web.sales_history') }}">Sales history</a>
 </div>
@@ -19,7 +17,7 @@
 
 <section id="current-bill-summary" class="card current-bill-summary" aria-labelledby="current-bill-summary-heading" tabindex="-1" data-current-bill-summary{% if not bill_line_count %} hidden{% endif %}>
   <div class="section-heading">
-    <div><p class="eyebrow">Current bill</p><h2 id="current-bill-summary-heading">Current bill</h2></div>
+    <h2 id="current-bill-summary-heading">Current bill</h2>
     <strong data-current-bill-count>{{ bill_line_count }} item{{ '' if bill_line_count == 1 else 's' }}</strong>
   </div>
   <ul class="current-bill-items" data-current-bill-items>
@@ -47,9 +45,7 @@
   <section class="card sale-type-card" aria-labelledby="sale-type-heading" data-sale-type-selector>
     <div class="section-heading">
       <div>
-        <p class="eyebrow">Start here</p>
         <h2 id="sale-type-heading">What is the customer buying?</h2>
-        <p class="section-note">Choose one option to show only the fields needed for this sale. Existing bill items are always kept in the Current bill.</p>
       </div>
     </div>
     <div class="sale-type-grid">
