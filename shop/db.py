@@ -7,8 +7,8 @@ import sqlite3
 from flask import current_app, g
 
 
-SCHEMA_VERSION = 5
-SCHEMA_IDENTITY = "tailor-assignments-v5"
+SCHEMA_VERSION = 6
+SCHEMA_IDENTITY = "shop-work-v6"
 
 
 def connect_database(path):
@@ -45,7 +45,7 @@ def get_db():
             g.db.close()
             g.pop("db")
             raise RuntimeError(
-                "This database does not use the Tailor-assignment foundation. Preserve it and run only the documented explicit upgrade when applicable."
+                "Preserve this database. Use a fresh shop-work-v6 data directory."
             )
     return g.db
 

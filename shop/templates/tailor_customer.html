@@ -23,22 +23,25 @@
 
     {% if current_measurements %}
       {% for card in current_measurements %}
-        <section class="tailor-card measurement-card">
-          <h2>{{ card.title }}</h2>
+        <section class="tailor-card measurement-card" dir="rtl" lang="ur">
+          <h2>{{ card.title|ur }}</h2>
           <dl class="measurement-grid">
             {% for label, value in card.measurements %}
-              <div><dt>{{ label }}</dt><dd>{{ value|quantity }} in</dd></div>
+              <div><dt>{{ label|ur }}</dt><dd>{{ value|quantity }} انچ</dd></div>
             {% endfor %}
           </dl>
           {% if card.styles %}
             <div class="tailor-section">
-              <h3>Style</h3>
-              <div class="tailor-tags">{% for style in card.styles %}<span>{{ style }}</span>{% endfor %}</div>
+              <h3>سلائی</h3>
+              <div class="tailor-tags">{% for style in card.styles %}<span>{{ style|ur }}</span>{% endfor %}</div>
             </div>
+          {% endif %}
+          {% if card.details %}
+            {% for label, value in card.details.items() %}<p>{{ label|ur }}: <bdi>{{ value }}</bdi></p>{% endfor %}
           {% endif %}
           {% if card.notes %}
             <div class="tailor-section">
-              <h3>Notes</h3>
+              <h3>خصوصی ہدایات</h3>
               <p>{{ card.notes }}</p>
             </div>
           {% endif %}

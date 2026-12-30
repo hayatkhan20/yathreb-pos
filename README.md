@@ -2,19 +2,19 @@
 
 Yathreb POS is a lightweight, local-first inventory, billing, customer-account and tailoring application built for Yathreb Fabrics & Tailors. It runs on the shop’s Windows computer, stores operational data in one local SQLite database, and serves the management interface through a browser.
 
-The source has progressed from its original inventory-only foundation to schema version 5, covering day-to-day counter sales, tailoring orders, customer measurements, Tailor assignments, payments, receipts and reporting. The final verified baseline contains 131 automated tests.
+This schema 6 release is for a fresh installation. Keep the old trial database with its original version. Do not upgrade or overwrite it. Run the Windows tests and verify the printer before deploying.
 
 ## Current status
 
 The current source provides a working operational foundation for one clothing and tailoring shop:
 
-- schema version 5 with explicit initialization and migration controls;
+- schema version 6 with explicit initialization and migration controls;
 - one authoritative database on the main shop computer;
 - product inventory, billing, tailoring, customers, payments and reports;
 - browser-printable 80 mm bill and payment receipts;
 - a separate read-only Tailor View for a phone on the trusted shop LAN;
 - non-overwriting, integrity-checked backup and restore commands;
-- 131 automated tests covering the current foundation.
+- regression tests for inventory, billing, tailoring, payments and recovery.
 
 The application is intentionally local and lightweight. It has no cloud database, Node.js build, Docker service, microservice layer or separate database server.
 
@@ -112,7 +112,7 @@ Billing supports:
 - tailoring-only sales;
 - combined product and stitching sales;
 - multiple Product and tailoring lines on one bill;
-- exact-variant default selling prices;
+- Fabric cut totals and 4 m, 4.5 m or custom lengths. Only the displayed rate is rounded. Other products retain default unit prices;
 - editable bill-time prices that do not change the saved default;
 - one fixed PKR discount;
 - amount paid at finalization and a derived remaining balance;
@@ -157,11 +157,13 @@ Standard tailoring requires the Customer’s latest matching measurements and a 
 - Order detail shows Customer, promised date, cloth source, measurements, bill values and current balance.
 - Tailors are maintained in a small Setup page and can be made inactive without changing old records.
 - Each garment line may be assigned while billing or later from Order Detail.
-- A Tailor may be reassigned or cleared.
+- Reassign or clear a Tailor until the garment is marked Stitched.
 - One assignment applies to every piece in that line; garments going to different Tailors should use separate bill lines.
 - Financial values, bill lines and measurement snapshots remain immutable.
 
-The schema defines Received, In Progress, Ready and Delivered statuses. A complete operational status-transition workflow is not yet implemented.
+In Orders / Collection, advance each garment line: Received → In Progress → Stitched → Delivered. Use separate lines for pieces that will progress independently. Print the 80 mm Urdu work slip from the garment. The slip uses saved order measurements; all seven standard templates have Urdu labels. Enter half inches as decimals (42.5 prints as 42½).
+
+Under Tailors, set the shared wage per piece for each category, independently of customer stitching prices. Assign a Tailor before marking work Stitched. That step locks the assignment and credits the current wage once. Open an account to record payments or advances with a reason. The difference between earnings and payments shows as due or remaining advance. These entries do not affect customer balances.
 
 ### Customer accounts and payments
 
@@ -225,7 +227,7 @@ The current Tailor View is a local browser application. Automatic discovery acro
 
 - Money is stored as integer PKR paisa.
 - Quantities are stored as integer thousandths.
-- Line totals are rounded half-up to the nearest paisa.
+- Unit-priced line totals round half-up to paisa. A Fabric cut uses the exact entered amount.
 - Foreign keys and database triggers enforce critical relationships.
 - Writes use serialized transactions with a busy timeout.
 - SQLite WAL mode supports the application service’s concurrent browser requests.
@@ -261,7 +263,7 @@ shop/auth.py                      Owner login/logout and CSRF handling
 shop/db.py                        Explicit SQLite lifecycle and schema identity checks
 shop/inventory.py                 Catalogue, stock, sales, Customers, tailoring, Tailors and payments
 shop/web.py                       Management and Tailor View routes
-shop/migrations/001_initial.sql   Full schema-v5 definition and seeded Products
+shop/migrations/001_initial.sql   Full schema-v6 definition and seeded Products
 shop/migrations/002_tailors.sql   Explicit schema-v4 to schema-v5 Tailor migration
 shop/templates/                   Server-rendered management, receipt and Tailor View pages
 shop/static/app.css               Responsive screen and 80 mm print styling
@@ -304,54 +306,43 @@ waitress==3.0.2
 
 ## Database lifecycle
 
-Examples below use `data-v4` as the operational directory.
+Examples below use `data-v6` as the operational directory.
 
 ### Create a fresh database
 
 Run this once only when no database exists:
 
 ```powershell
-.\.venv\Scripts\python.exe .\manage.py --data-dir .\data-v4 init
+.\.venv\Scripts\python.exe .\manage.py --data-dir .\data-v6 init
 ```
 
-Initialization prompts for one owner username and a 12–128-character password. It creates schema version 5, the seven Product definitions and no sample Brands, stock, Customers, stitching rates or Tailors.
+Initialization prompts for one owner username and a 12–128-character password. It creates schema version 6, the seven Product definitions and no sample Brands, stock, Customers, stitching rates or Tailors.
 
 Initialization refuses to overwrite any existing database.
 
 ### Check an existing database
 
 ```powershell
-.\.venv\Scripts\python.exe .\manage.py --data-dir .\data-v4 check
+.\.venv\Scripts\python.exe .\manage.py --data-dir .\data-v6 check
 ```
 
 A valid current database reports:
 
 - SQLite integrity: `ok`
 - foreign keys: `ok`
-- schema version: `5`
+- schema version: `6`
 - Product hierarchy: `ok`
 - sales, Customer, measurement, tailoring, Tailor-assignment and payment foundation: `ok`
 
-### Upgrade a verified schema-v4 database
+### Previous installations
 
-Use this only for an existing schema-v4 database that has not already been upgraded. The command creates and validates a mandatory recovery backup before applying the Tailor schema:
-
-```powershell
-$backupStamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$upgradeBackup = ".\backups\data-v4-before-tailors-$backupStamp.sqlite3"
-
-.\.venv\Scripts\python.exe .\manage.py `
-    --data-dir .\data-v4 `
-    upgrade-v5 `
-    --backup-to $upgradeBackup
-```
-
-Never run `upgrade-v5` on a schema-v5 database.
+Do not run the legacy `upgrade-v5` command for this release. It cannot create a v6 database.
+Keep old source and data together. If real records exist, stop and arrange migration instead of starting over.
 
 ### Reset the owner password
 
 ```powershell
-.\.venv\Scripts\python.exe .\manage.py --data-dir .\data-v4 reset-password
+.\.venv\Scripts\python.exe .\manage.py --data-dir .\data-v6 reset-password
 ```
 
 The password change invalidates existing management sessions.
@@ -362,7 +353,7 @@ Local management access:
 
 ```powershell
 .\.venv\Scripts\python.exe .\manage.py `
-    --data-dir .\data-v4 `
+    --data-dir .\data-v6 `
     serve --host 127.0.0.1 --port 8080
 ```
 
@@ -394,7 +385,7 @@ Start the service on one specific private address:
 $shopHostAddress = '192.168.1.25'
 
 .\.venv\Scripts\python.exe .\manage.py `
-    --data-dir .\data-v4 `
+    --data-dir .\data-v6 `
     serve --host $shopHostAddress --port 8080
 ```
 
@@ -414,7 +405,7 @@ Replace the example with the address currently assigned to the shop PC. Both dev
 
 ## Automated verification
 
-The current test suite creates temporary databases and does not write to `data-v4`:
+The current test suite creates temporary databases and does not write to `data-v6`:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
@@ -423,11 +414,11 @@ The current test suite creates temporary databases and does not write to `data-v
 Current expected result:
 
 ```text
-Ran 131 tests
+Ran ... tests
 OK
 ```
 
-The final production baseline was user-verified on Windows with all 131 tests passing, followed by successful schema-v5 integrity and browser QC checks.
+The previous v5 baseline passed 131 tests on Windows. Run the full suite again for v6 and verify a real 80 mm slip.
 
 ## Backup and recovery
 
@@ -441,7 +432,7 @@ $shopBackupStamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $shopBackupFile = Join-Path $shopBackupRoot "inventory-$shopBackupStamp.sqlite3"
 
 .\.venv\Scripts\python.exe .\manage.py `
-    --data-dir .\data-v4 `
+    --data-dir .\data-v6 `
     backup --to $shopBackupFile
 ```
 
@@ -473,7 +464,7 @@ A restored copy can be served separately for inspection:
 
 ## Safe source updates
 
-Source code and operational data have different lifecycles. Updating Git source must never replace `data-v4`.
+Source code and operational data have different lifecycles. Updating Git source must never replace `data-v6`.
 
 A typical source-only update is:
 
@@ -490,7 +481,7 @@ Before any deployment update:
 2. create an integrity-checked backup;
 3. preserve the previous source installation;
 4. update or replace source files;
-5. retain the authoritative `data-v4`;
+5. retain the authoritative `data-v6`;
 6. verify dependencies;
 7. run the full test suite;
 8. run the database check;
@@ -533,7 +524,7 @@ The current foundation does not yet implement:
 - supplier, purchase-cost, profit, roll or dye-batch records;
 - payment methods, payment allocation notes or categories;
 - staff roles, granular permissions or a full audit log;
-- automatic tailoring status transitions and delivery completion rules;
+- automatic tailoring status transitions and delivery reminders;
 - Tailor assignment history;
 - cumulative/overall reporting beyond the current Sales History, daily and monthly reports;
 - silent printer control;
@@ -545,6 +536,6 @@ Important business decisions also remain open for price-change authorization, no
 
 ## Production readiness boundary
 
-The deployed application is a verified local operational foundation for Yathreb’s current inventory, billing, tailoring, Customer-account and payment workflows. It should not be described as covering the deliberate limitations above until those policies and features are designed, implemented and tested.
+Use a separate test directory before creating the empty shop database. Never transfer the QC database as live shop data.
 
 The shop PC remains the source of truth. Preserve its operational database, maintain verified backups, and test every future source update against a copy before applying it to live operations.

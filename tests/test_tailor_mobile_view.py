@@ -96,6 +96,10 @@ class TailorMobileViewTests(unittest.TestCase):
 
     def test_tailor_session_cannot_open_management_pages(self):
         self.tailor_sign_in()
+        for path in ("/tailors", "/tailors/1", "/tailoring/1/items/1/slip"):
+            self.assertEqual(302, self.client.get(path).status_code)
+        for path in ("/tailors/1", "/tailoring/1/items/1/status"):
+            self.assertEqual(302, self.client.post(path).status_code)
         response = self.client.get("/billing")
         self.assertEqual(302, response.status_code)
         self.assertTrue(response.headers["Location"].endswith("/login"))
@@ -115,11 +119,11 @@ class TailorMobileViewTests(unittest.TestCase):
         page = self.client.get(
             f"/tailor/customers/{customer['customer_id']}"
         ).get_data(as_text=True)
-        self.assertIn("Shirt", page)
-        self.assertIn("41.25 in", page)
-        self.assertNotIn("40.5 in", page)
-        self.assertIn("Cuff", page)
-        self.assertNotIn("<span>Collar</span>", page)
+        self.assertIn("شرٹ", page)
+        self.assertIn("41.25 انچ", page)
+        self.assertNotIn("40.5 انچ", page)
+        self.assertIn("کف", page)
+        self.assertNotIn("<span>کالر</span>", page)
         self.assertIn("Current fitting", page)
         self.assertNotIn("Revision", page)
 

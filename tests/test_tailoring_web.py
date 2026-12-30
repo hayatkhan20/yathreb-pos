@@ -825,9 +825,52 @@ class TailoringWebTests(unittest.TestCase):
         detail = self.client.get("/tailoring/1").get_data(as_text=True)
         self.assertIn("Immutable measurement snapshot", detail)
         self.assertIn("Saved for this order &middot; inch", detail)
-        self.assertIn("40.5 inches", detail)
+        self.assertIn("40.5 انچ", detail)
+        slip = self.client.get("/tailoring/1/items/1/slip").get_data(as_text=True)
+        self.assertIn("40½", slip)
+        self.assertIn("لمبائی", slip)
+        self.assertIn("TAIL-000001", slip)
+        self.assertIn("Current fitting", slip)
+        self.assertNotIn("Handle carefully", slip)
+        self.assertNotIn("PKR", slip)
+        self.assertEqual(404, self.client.get("/tailoring/1/items/2/slip").status_code)
         self.assertIn("PKR 1,500.00", detail)
         self.assertIn('href="/sales/1"', detail)
+
+    def test_work_and_advances_are_separate_from_sales(self):
+        customer_id = self.customer()["customer_id"]
+        revision = self.measurements(customer_id)
+        self.rate()
+        self.sign_in()
+
+        def post(path, **fields):
+            return self.client.post(path, data=dict(fields, csrf_token=self.csrf())).status_code
+
+        self.assertEqual(303, post("/tailors", action="add", name="Naveed"))
+        payment = dict(amount="10000", note="December advance", request_key="advance-payment-0001")
+        for _ in range(2):
+            self.assertEqual(303, post("/tailors/1", **payment))
+        self.assertEqual(400, post("/tailors/1", **dict(payment, amount="1")))
+        self.assertEqual(400, post("/tailors/1", **dict(payment, note="")))
+        lines = [self.standard_line(revision, tailor_id=1, quantity="2"), self.standard_line(revision)]
+        self.assertEqual(303, self.post_bill(tailoring=lines, customer_id=customer_id).status_code)
+        path = "/tailoring/1/items/1/status"
+        self.assertEqual(400, post(path, status="Delivered"))
+        self.assertEqual(303, post(path, status="In Progress"))
+        self.assertEqual(400, post(path, status="Stitched"))
+        self.assertEqual(303, post("/tailors", action="wage", category="Shirt", wage="3500"))
+        for _ in range(2):
+            self.assertEqual(303, post(path, status="Stitched"))
+        self.assertEqual(400, post("/tailoring/1/items/1/tailor", tailor_id=""))
+        self.assertEqual(303, post("/tailors", action="wage", category="Shirt", wage="4000"))
+        self.assertEqual(303, post(path, status="Delivered"))
+        account = self.client.get("/tailors/1").get_data(as_text=True)
+        for expected in ("Advance remaining", "3,000.00", "7,000.00", "December advance"):
+            self.assertIn(expected, account)
+        with closing(connect_database(self.database)) as db:
+            self.assertEqual("In Progress", db.execute("SELECT status FROM tailoring_orders").fetchone()[0])
+            self.assertEqual(1, db.execute("SELECT COUNT(*) FROM tailor_payments").fetchone()[0])
+            self.assertEqual(0, db.execute("SELECT COUNT(*) FROM payments").fetchone()[0])
 
     def test_combined_receipt_history_reports_and_product_only_regression(self):
         customer = self.customer()

@@ -51,7 +51,8 @@ class RecoveryTests(unittest.TestCase):
             }
             self.assertNotIn("tailors", tables)
         with closing(connect_database(self.database)) as connection:
-            inspect_database(connection)
+            with self.assertRaisesRegex(ValueError, "version"):
+                inspect_database(connection)  # legacy v5 is not a v6 installation
             self.assertEqual(5, connection.execute("PRAGMA user_version").fetchone()[0])
             self.assertIsNotNone(
                 connection.execute(

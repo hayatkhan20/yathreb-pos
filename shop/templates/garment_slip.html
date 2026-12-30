@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ order.tailoring_number }} · ناپ{% endblock %}
+{% block body_class %}receipt-view{% endblock %}
+{% block content %}
+<div class="form-actions receipt-screen-heading">
+  <button class="primary" data-print-receipt>Print · 80 mm</button>
+  <a href="{{ url_for('web.tailoring_order_detail', tailoring_order_id=order.id) }}">Back to order</a>
+</div>
+<article class="receipt work-slip" lang="ur" dir="rtl">
+  <header dir="ltr">
+    <img src="{{ url_for('static', filename='yathreb-mark.png') }}" alt="Yathreb">
+    <div><strong>Fabrics &amp; Tailors</strong><br>Faisal Heights, B-17<br>Islamabad · 0336 531 4722</div>
+  </header>
+  <div class="slip-row">آرڈر نمبر <bdi dir="ltr">{{ order.tailoring_number }} / {{ item.line_number }}</bdi></div>
+  <div class="slip-row">تاریخ <bdi dir="ltr">{{ order.order_date }}</bdi></div>
+  <div class="slip-row">تاریخ واپسی <bdi dir="ltr">{{ order.promised_date }}</bdi></div>
+  <div class="slip-row">نام <bdi>{{ order.customer_name }}</bdi></div>
+  <div class="slip-row">موبائل نمبر <bdi dir="ltr">{{ order.customer_mobile }}</bdi></div>
+  <div class="slip-row">کاریگر <bdi>{{ item.tailor_name or '—' }}</bdi></div>
+  <div class="slip-row"><strong>{{ item.custom_description or item.garment_category|ur }}</strong> تعداد: {{ item.quantity|quantity }}</div>
+  <div>کپڑا: {% if item.cloth_source == 'customer' %}گاہک کا{% else %}دکان کا
+    <bdi>{{ item.source_brand }} {{ item.source_article or '' }} {{ item.source_colour }}</bdi>{% endif %}</div>
+  <h3>ناپ اور سلائی (انچ)</h3>
+  <div class="slip-grid">
+    {% for label, value in item.measurements.items() %}
+      <div class="slip-row">{{ label|ur }} <bdi dir="ltr">{{ value|inches }}</bdi></div>
+    {% endfor %}
+    {% for label, value in item.styles.items() %}
+      <div class="slip-row">{{ label|ur }} <bdi>{{ value if value is string else ('✓' if value else '✗') }}</bdi></div>
+    {% endfor %}
+  </div>
+  <strong>خصوصی ہدایات</strong>
+  <div class="preserve-lines">{{ item.measurement_notes or '—' }}</div>
+  <div class="slip-sign">دستخط کاریگر ______ &nbsp; دستخط کٹر ______</div>
+</article>
+{% endblock %}

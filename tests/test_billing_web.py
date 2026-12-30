@@ -249,6 +249,8 @@ class BillingWebTests(unittest.TestCase):
         self.assertEqual(200, response.status_code)
         self.assertEqual(variant_id, payload["id"])
         self.assertEqual("Fabric · Yathreb · Dastan · Blue", payload["description"])
+        self.assertIsNone(payload["default_selling_price"])
+        self.assertEqual("", payload["default_selling_price_input"])
         self.assertEqual(5_000, payload["current_balance"])
 
         response = self.client.get(
@@ -327,7 +329,7 @@ class BillingWebTests(unittest.TestCase):
         self.assertIn('data-current-bill-summary', page)
         self.assertIn("1 item", page)
         self.assertIn("Running subtotal", page)
-        self.assertIn("PKR <span data-current-bill-subtotal>125.00</span>", page)
+        self.assertIn("PKR <span data-current-bill-subtotal>100.00</span>", page)
         self.assertIn('href="#bill-review">Review bill</a>', page)
         self.assertLess(page.index("data-current-bill-summary"), page.index("1. Customer"))
         self.assertIn('id="bill-review"', page)
@@ -538,8 +540,29 @@ class BillingWebTests(unittest.TestCase):
         with closing(connect_database(self.database)) as connection:
             self.assertEqual(-2_000, list_stock(connection)[0]["quantity"])
 
+    def test_cut_total_survives_rounding_and_retry(self):
+        variant, product, brand, article, colour = self.fabric_variant()
+        self.sign_in()
+        selection = dict(product_id=product["id"], brand_id=brand, article_id=article,
+                         colour_id=colour, csrf_token=self.csrf(), bill_items="[]")
+        response = self.client.post("/billing", data=dict(selection, action="save_default",
+                                                          default_price="5000"))
+        self.assertEqual(400, response.status_code)
+        page = self.client.post("/billing", data=dict(selection, action="add_line",
+                                line_price="5000", line_quantity="4.5")).get_data(as_text=True)
+        self.assertIn('data-length="4.5"', page)
+        self.assertIn("1,111.11", page)
+        self.assertIn('data-line-total="500000"', page)
+        cut = {"variant_id": variant, "quantity": "4.5", "cut_total": 500000}
+        for _ in range(2):
+            self.assertEqual(303, self.finalize([cut], "cut-total-retry-0001").status_code)
+        with closing(connect_database(self.database)) as connection:
+            self.assertEqual(500000, get_sale(connection, 1)["grand_total"])
+            self.assertEqual(500, list_stock(connection)[0]["quantity"])
+        self.assertEqual(400, self.finalize([dict(cut, unit_price=1)], "invalid-cut-000001").status_code)
+
     def test_default_price_editor_and_bill_override_remain_separate(self):
-        variant_id, product, brand_id, article_id, colour_id = self.fabric_variant(price=10_000)
+        variant_id, product, brand_id, colour_id = self.studs_variant(price=10_000)
         self.sign_in()
         response = self.client.post(
             "/billing",
@@ -550,7 +573,7 @@ class BillingWebTests(unittest.TestCase):
                 "bill_items": "[]",
                 "product_id": product["id"],
                 "brand_id": brand_id,
-                "article_id": article_id,
+                "article_id": "",
                 "colour_id": colour_id,
                 "size_id": "",
                 "default_price": "125.50",

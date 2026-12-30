@@ -113,10 +113,10 @@ class CustomerTailoringPaymentTests(unittest.TestCase):
             tailoring_notes="Handle carefully", request_key=key, user_id=1,
         )
 
-    def test_schema_v5_customer_sequences_normalized_search_and_duplicate_override(self):
-        self.assertEqual(5, SCHEMA_VERSION)
-        self.assertEqual("tailor-assignments-v5", SCHEMA_IDENTITY)
-        self.assertEqual(5, self.conn.execute("PRAGMA user_version").fetchone()[0])
+    def test_schema_v6_customer_sequences_normalized_search_and_duplicate_override(self):
+        self.assertEqual(6, SCHEMA_VERSION)
+        self.assertEqual("shop-work-v6", SCHEMA_IDENTITY)
+        self.assertEqual(6, self.conn.execute("PRAGMA user_version").fetchone()[0])
         inspect_database(self.conn)
         first = create_customer(self.conn, name="Ahmed", primary_mobile="0300 1234567")
         second = create_customer(self.conn, name="Bilal", primary_mobile="0300-1234568")

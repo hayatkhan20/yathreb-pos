@@ -29,7 +29,7 @@ def create_app(data_dir=None, *, trusted_hosts=None, test_config=None):
             "SELECT value FROM settings WHERE key = 'schema_identity'"
         ).fetchone()
         if identity is None or identity["value"] != db.SCHEMA_IDENTITY:
-            raise RuntimeError("This database does not use the Phase 3A.1 measurement-template and rate foundation.")
+            raise RuntimeError("Preserve this database. Use a fresh shop-work-v6 data directory.")
         setting = with_db.execute("SELECT value FROM settings WHERE key = 'secret_key'").fetchone()
         if setting is None or len(setting["value"]) < 32:
             raise RuntimeError("Database has no valid session secret. Restore a complete backup.")
@@ -66,6 +66,9 @@ def create_app(data_dir=None, *, trusted_hosts=None, test_config=None):
     )
     app.jinja_env.filters["quantity"] = format_quantity
     app.jinja_env.filters["pkr"] = format_pkr
+    from .urdu import EXTRAS, urdu, inches
+    app.jinja_env.filters.update(ur=urdu, inches=inches)
+    app.jinja_env.globals["slip_fields"] = EXTRAS
 
     @app.before_request
     def protect_records():

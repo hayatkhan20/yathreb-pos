@@ -9,6 +9,7 @@ from uuid import uuid4
 from flask import Blueprint, abort, current_app, g, jsonify, redirect, render_template, request, session, url_for
 
 from .db import get_db
+from .urdu import EXTRAS
 from .inventory import (
     CUSTOM_GARMENT_CATEGORY,
     DomainError,
@@ -60,6 +61,11 @@ from .inventory import (
     set_default_selling_price,
     set_tailor_active,
     update_customer,
+    GARMENT_CATEGORIES,
+    save_wage,
+    pay_tailor,
+    work_account,
+    update_tailoring_status,
 )
 
 bp = Blueprint("web", __name__)
@@ -250,7 +256,7 @@ def _complete_chain(context):
 def _variant_from_context(context):
     if not _complete_chain(context):
         raise DomainError("Choose the complete Product hierarchy before adding an item.")
-    return get_sale_variant(
+    variant = get_sale_variant(
         get_db(),
         product_id=context["product_id"],
         brand_id=context["brand_id"],
@@ -258,6 +264,9 @@ def _variant_from_context(context):
         colour_id=context["colour_id"],
         size_id=context["size_id"],
     )
+    if variant["product_id"] == FABRIC_PRODUCT_ID:
+        variant["default_selling_price"] = None
+    return variant
 
 
 def _parse_bill_items(raw):
@@ -280,6 +289,7 @@ def _parse_bill_items(raw):
                 "variant_id": item.get("variant_id"),
                 "quantity": item.get("quantity"),
                 "unit_price": item.get("unit_price"),
+                **({"cut_total": item["cut_total"]} if "cut_total" in item else {}),
             }
         )
     return items
@@ -290,7 +300,7 @@ def _draft_from_quote(rows):
         {
             "variant_id": str(row["id"]),
             "quantity": format_quantity(row["quantity"]),
-            "unit_price": row["unit_price"],
+            **({"cut_total": row["line_total"]} if row["cut_priced"] else {"unit_price": row["unit_price"]}),
         }
         for row in rows
     ]
@@ -945,13 +955,14 @@ def billing():
         if action == "add_line":
             context = _selection(form)
             variant = _variant_from_context(context)
-            price = parse_pkr(form.get("line_price", ""), "the unit selling price", MAX_UNIT_PRICE)
+            fabric = variant["product_id"] == FABRIC_PRODUCT_ID
+            price = parse_pkr(form.get("line_price", ""), "the selling price", MAX_UNIT_PRICE)
             prior_quoted = quote_sale_items(get_db(), draft) if draft else []
             candidate = draft + [
                 {
                     "variant_id": variant["id"],
                     "quantity": form.get("line_quantity", ""),
-                    "unit_price": price,
+                    ("cut_total" if fabric else "unit_price"): price,
                 }
             ]
             if len(candidate) + len(tailoring_draft) > 100:
@@ -959,6 +970,8 @@ def billing():
             quoted = quote_sale_items(get_db(), candidate)
             source = form.to_dict(flat=True)
             source["line_quantity"] = ""
+            if fabric:
+                source["line_price"] = ""
             if len(_current_fabric_lines(prior_quoted)) != len(_current_fabric_lines(quoted)):
                 source["cloth_choice"] = ""
                 source["cloth_source"] = ""
@@ -1025,6 +1038,8 @@ def billing():
         if action == "save_default":
             context = _selection(form)
             variant = _variant_from_context(context)
+            if variant["product_id"] == FABRIC_PRODUCT_ID:
+                raise DomainError("Enter the total selling price for each Fabric cut.")
             price = parse_pkr(
                 form.get("default_price", ""), "the default selling price", MAX_UNIT_PRICE
             )
@@ -1327,6 +1342,8 @@ def _measurement_page(customer, category, *, form=None, error=None, notice=None,
         current=current,
         values=values,
         style_values=styles,
+        detail_values=({label: form.get(f"extra_{i}", "") for i, label in enumerate(EXTRAS)}
+                       if form is not None else styles),
         custom_rows=custom_rows,
         custom_description=custom_description,
         notes=notes,
@@ -1455,6 +1472,7 @@ def _tailor_measurement_cards(customer_id):
             continue
         cards.append({
             "title": category,
+            "details": {key: val for key, val in revision["styles"].items() if isinstance(val, str)},
             "measurements": [
                 (label, revision["measurements"][label])
                 for label in definition["measurements"]
@@ -1548,6 +1566,9 @@ def tailors():
                     get_db(), request.form.get("name", ""), request.form.get("mobile", "")
                 )
                 notice = "Tailor added."
+            elif action == "wage":
+                save_wage(get_db(), request.form.get("category"), parse_pkr(request.form.get("wage"), "wage"))
+                notice = "Shared wage updated. Completed work is unchanged."
             elif action == "set_active":
                 active_value = request.form.get("active")
                 if active_value not in ("true", "false"):
@@ -1565,10 +1586,30 @@ def tailors():
             return redirect(url_for("web.tailors", notice=notice), code=303)
     return render_template(
         "tailors.html",
+        categories=GARMENT_CATEGORIES,
+        wages=dict(get_db().execute("SELECT category, rate FROM wage_rates")),
         tailors=list_tailors(get_db()),
         notice=request.args.get("notice"),
         error=error,
     ), status
+
+
+@bp.route("/tailors/<int:tailor_id>", methods=["GET", "POST"])
+def work_ledger(tailor_id):
+    tailor = get_db().execute("SELECT * FROM tailors WHERE id = ?", (tailor_id,)).fetchone()
+    if tailor is None:
+        abort(404)
+    error = None
+    if request.method == "POST":
+        try:
+            pay_tailor(get_db(), tailor_id, parse_pkr(request.form.get("amount"), "payment"),
+                       request.form.get("note", ""), g.user["id"], request.form.get("request_key"))
+        except DomainError as caught:
+            error = str(caught)
+        else:
+            return redirect(url_for("web.work_ledger", tailor_id=tailor_id, saved=1), code=303)
+    return render_template("work_ledger.html", tailor=tailor, account=work_account(get_db(), tailor_id),
+                           error=error, request_key=uuid4().hex), 400 if error else 200
 
 
 @bp.get("/measurements")
@@ -1631,6 +1672,8 @@ def customer_measurements(customer_id):
             allowed_keys = {
                 "csrf_token", "category", "notes"
             } | expected_measurement_keys | expected_style_keys
+            if category == "Shalwar Kameez":
+                allowed_keys.update(f"extra_{i}" for i in range(len(EXTRAS)))
             if not set(request.form) <= allowed_keys:
                 raise DomainError("The form contains an unknown measurement field.")
             measurements = {
@@ -1674,6 +1717,8 @@ def customer_measurements(customer_id):
             get_db(), customer_id=customer_id, garment_category=category,
             measurements=measurements, styles=styles,
             custom_description=custom_description, notes=request.form.get("notes", ""),
+            details={label: request.form[f"extra_{i}"] for i, label in enumerate(EXTRAS)
+                     if request.form.get(f"extra_{i}", "").strip()},
         )
     except DomainError as caught:
         if wants_json:
@@ -1772,6 +1817,7 @@ def _render_tailoring_order_detail(tailoring_order_id, *, error=None, status=200
     )
     return render_template(
         "tailoring_order_detail.html",
+        stages=TAILORING_STATUSES,
         order=order,
         tailors=list_tailors(get_db(), active_only=True),
         notice=notice,
@@ -1807,6 +1853,32 @@ def tailoring_item_tailor(tailoring_order_id, tailoring_item_id):
         ),
         code=303,
     )
+
+
+@bp.post("/tailoring/<int:order_id>/items/<int:item_id>/status")
+def garment_status(order_id, item_id):
+    try:
+        update_tailoring_status(get_db(), order_id, request.form.get("status"), item_id)
+    except DomainError as caught:
+        return _render_tailoring_order_detail(order_id, error=str(caught), status=400)
+    return redirect(url_for("web.tailoring_order_detail", tailoring_order_id=order_id,
+                            _anchor=f"garment-{item_id}"), code=303)
+
+
+@bp.get("/tailoring/<int:order_id>/items/<int:item_id>/slip")
+def garment_slip(order_id, item_id):
+    try:
+        order = get_tailoring_order(get_db(), order_id)
+    except DomainError:
+        abort(404)
+    item = next((row for row in order["items"] if row["id"] == item_id), None)
+    if item is None:
+        abort(404)
+    # Keep the template's measurement sequence, not the alphabetical JSON key order.
+    definition = STANDARD_MEASUREMENT_TEMPLATES.get(item["garment_category"])
+    if definition:
+        item["measurements"] = {key: item["measurements"][key] for key in definition["measurements"]}
+    return render_template("garment_slip.html", order=order, item=item)
 
 
 @bp.get("/history")

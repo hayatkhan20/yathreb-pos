@@ -41,7 +41,7 @@
       <article class="receipt-item">
         <h3>{{ item.product }} &rsaquo; {{ item.brand }}{% if item.article %} &rsaquo; {{ item.article }}{% endif %} &rsaquo; {{ item.colour }}{% if item.size %} &rsaquo; {{ item.size }}{% endif %}</h3>
         <div class="receipt-line-values">
-          <span>{{ item.quantity|quantity }} {{ unit_labels[item.unit] }} &times; PKR {{ item.unit_price|pkr }}</span>
+          <span>{{ item.quantity|quantity }} {{ unit_labels[item.unit] }} {% if item.unit == 'metre' and item.quantity * item.unit_price != item.line_total * 1000 %}· approx. PKR {{ item.unit_price|pkr }}/m{% else %}&times; PKR {{ item.unit_price|pkr }}{% endif %}</span>
           <strong>PKR {{ item.line_total|pkr }}</strong>
         </div>
       </article>

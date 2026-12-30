@@ -9,6 +9,7 @@ import unittest
 from werkzeug.security import generate_password_hash
 
 from shop import create_app
+from shop.urdu import LABELS
 from shop.db import connect_database, initialize_database
 from shop.inventory import (
     CUSTOM_GARMENT_CATEGORY,
@@ -177,13 +178,27 @@ class CustomerMeasurementWebTests(unittest.TestCase):
                 ).get_data(as_text=True)
                 self.assertIn(f'<option value="{category}" selected>', page)
                 for label in definition["measurements"] + definition["styles"]:
-                    self.assertIn(label, page)
-                self.assertIn("Note", page)
+                    self.assertIn(LABELS[label], page)
+                self.assertIn(LABELS[category], page)
+                self.assertIn("خصوصی ہدایات", page)
                 self.assertIn("Open template", page)
                 self.assertIn("data-measurement-category-form", page)
         script = self.client.get("/static/app.js").get_data(as_text=True)
         self.assertIn('fallback.hidden = true', script)
         self.assertIn('selector.addEventListener("change"', script)
+
+    def test_urdu_slip_fields_validate_and_reload(self):
+        customer = self.customer()
+        self.sign_in()
+        path = f"/customers/{customer['customer_id']}/measurements"
+        form = self.standard_form("Shalwar Kameez", extra_0="21.5", extra_3="گول",
+                                  extra_5="2", extra_7="نیلا")
+        self.assertEqual(303, self.client.post(path, data=form).status_code)
+        page = self.client.get(path, query_string={"category": "Shalwar Kameez"}).get_data(as_text=True)
+        for expected in ('value="21.5"', 'selected>گول', 'value="2"', 'value="نیلا"'):
+            self.assertIn(expected, page)
+        form["extra_5"] = "1.5"
+        self.assertEqual(400, self.client.post(path, data=form).status_code)
 
     def test_standard_measurements_load_latest_and_history_remains_read_only(self):
         customer = self.customer()
@@ -210,8 +225,8 @@ class CustomerMeasurementWebTests(unittest.TestCase):
             f"/customers/{customer['customer_id']}/measurements/{revisions[1]['id']}"
         ).get_data(as_text=True)
         self.assertIn("Read-only history", history)
-        self.assertIn("40.5 inches", history)
-        self.assertIn("Yes", history)
+        self.assertIn("40.5 انچ", history)
+        self.assertIn("ہاں", history)
 
     def test_standard_numeric_checkbox_and_unknown_field_validation_preserves_values(self):
         customer = self.customer()
