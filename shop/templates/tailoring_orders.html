@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Tailoring Orders &middot; Shop management{% endblock %}
 {% block content %}
-<div class="page-heading"><div><p class="eyebrow">Tailoring</p><h1>Tailoring orders</h1><p>Search finalized tailoring records. Status changes are not available in this milestone.</p></div><a class="button primary" href="{{ url_for('web.billing') }}">New combined bill</a></div>
+<div class="page-heading"><div><p class="eyebrow">Tailoring</p><h1>Tailoring orders</h1><p>Search finalized tailoring records. Open an order to update garment progress or print a measurement slip.</p></div><a class="button primary" href="{{ url_for('web.billing') }}">New combined bill</a></div>
 {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
 <section class="card" aria-labelledby="tailoring-search-heading"><h2 id="tailoring-search-heading">Find an order</h2><form method="get" action="{{ url_for('web.tailoring_orders') }}" class="filter-grid">
   <div class="field"><label for="tailoring-search">BILL or TAIL number, Customer ID, name, or mobile</label><input id="tailoring-search" type="search" name="q" value="{{ search }}" maxlength="120"></div>

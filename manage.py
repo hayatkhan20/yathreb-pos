@@ -82,7 +82,7 @@ def inspect_database(conn):
         conn,
         SCHEMA_VERSION,
         SCHEMA_IDENTITY,
-        BASE_REQUIRED_TABLES | TAILOR_REQUIRED_TABLES,
+        BASE_REQUIRED_TABLES | TAILOR_REQUIRED_TABLES | {"work_items", "wage_rates", "tailor_payments"},
     )
 
 
@@ -128,7 +128,8 @@ def upgrade_tailor_schema(database, backup_destination):
         except Exception:
             source.rollback()
             raise
-        inspect_database(source)
+        _inspect_foundation(source, 5, "tailor-assignments-v5",
+                            BASE_REQUIRED_TABLES | TAILOR_REQUIRED_TABLES)
     return backup
 
 
@@ -192,7 +193,7 @@ def main(argv=None):
     commands.add_parser("check", help="Check database integrity and schema; no stock changes")
     upgrade_cmd = commands.add_parser(
         "upgrade-v5",
-        help="Back up and explicitly upgrade a verified schema-v4 database for Tailors",
+        help="Legacy v4 to v5 only; does not create a usable v6 database",
     )
     upgrade_cmd.add_argument(
         "--backup-to", required=True,

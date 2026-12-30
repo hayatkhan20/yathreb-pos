@@ -3,7 +3,7 @@
 {% block content %}
 {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
 {% if notice %}<div class="alert success" role="status">{{ notice }}</div>{% endif %}
-<div class="page-heading"><div><p class="eyebrow">Finalized tailoring record</p><h1>{{ order.tailoring_number }}</h1><p>Saved order details remain read-only. Payments are recorded separately.</p></div><div class="form-actions">{% if order.outstanding_balance > 0 %}<a class="button primary" href="{{ url_for('web.payment_new', customer_id=order.customer_id, sale_id=order.sale_id) }}">Receive payment</a>{% endif %}<a class="button secondary" href="{{ url_for('web.sale_detail', sale_id=order.sale_id) }}">Open bill / receipt</a><a class="button secondary" href="{{ url_for('web.tailoring_orders') }}">Tailoring orders</a></div></div>
+<div class="page-heading"><div><p class="eyebrow">Finalized tailoring record</p><h1>{{ order.tailoring_number }}</h1><p>Update each garment separately. Original bill and measurements remain fixed.</p></div><div class="form-actions">{% if order.outstanding_balance > 0 %}<a class="button primary" href="{{ url_for('web.payment_new', customer_id=order.customer_id, sale_id=order.sale_id) }}">Receive payment</a>{% endif %}<a class="button secondary" href="{{ url_for('web.sale_detail', sale_id=order.sale_id) }}">Open bill / receipt</a><a class="button secondary" href="{{ url_for('web.tailoring_orders') }}">Tailoring orders</a></div></div>
 <section class="card"><div class="section-heading"><h2>Order information</h2><span class="status-badge">{{ order.status }}</span></div><dl class="record-grid">
   <div><dt>Tailoring number</dt><dd>{{ order.tailoring_number }}</dd></div><div><dt>Bill number</dt><dd>{{ order.bill_number }}</dd></div>
   <div><dt>Customer</dt><dd><a href="{{ url_for('web.customer_detail', customer_id=order.customer_id) }}">{{ order.customer_number }} &middot; {{ order.customer_name }}</a><br>{{ order.customer_mobile }}</dd></div>
@@ -24,6 +24,21 @@
     <div><dt>Current measurements</dt><dd>Saved for this order &middot; {{ item.measurement_unit }}</dd></div>
     <div class="record-wide"><dt>Measurement note</dt><dd class="preserve-lines">{{ item.measurement_notes or 'No note recorded.' }}</dd></div>
   </dl>
+  <div class="form-actions">
+    <a class="button secondary small" href="{{ url_for('web.garment_slip', order_id=order.id, item_id=item.id) }}">Print measurement slip</a>
+    <strong>{{ item.work_status }}</strong>
+    {% if item.work_status != 'Delivered' %}
+    <form method="post" class="form-actions" action="{{ url_for('web.garment_status', order_id=order.id, item_id=item.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <select name="status" aria-label="Next stitching status" required>
+        <option value="">Next stage</option>
+        <option>{{ stages[stages.index(item.work_status) + 1] }}</option>
+      </select>
+      <button class="primary small">Update status</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if item.wage is none %}
   <form method="post" action="{{ url_for('web.tailoring_item_tailor', tailoring_order_id=order.id, tailoring_item_id=item.id) }}" class="tailor-assignment-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="field">
@@ -37,7 +52,8 @@
     <button type="submit" class="primary small">Save Tailor</button>
     {% if item.quantity > 1000 %}<span class="form-hint">This assignment applies to all {{ item.quantity|quantity }} pieces in this garment line.</span>{% endif %}
   </form>
-  <details class="history-panel"><summary><strong>Immutable measurement snapshot</strong><span>View details</span></summary><dl class="record-grid">{% for label, value in item["measurements"].items() %}<div><dt>{{ label }}</dt><dd>{{ value|quantity }} inches</dd></div>{% endfor %}</dl>{% if item["styles"] %}<ul class="plain-list">{% for label, selected in item["styles"].items() %}<li><strong>{{ label }}:</strong> {{ 'Yes' if selected else 'No' }}</li>{% endfor %}</ul>{% endif %}</details>
+  {% else %}<p>Credited: PKR {{ item.wage|pkr }} per piece. Assignment locked.</p>{% endif %}
+  <details class="history-panel"><summary><strong>Immutable measurement snapshot</strong><span>View details</span></summary><dl class="record-grid">{% for label, value in item["measurements"].items() %}<div><dt>{{ label|ur }}</dt><dd>{{ value|quantity }} انچ</dd></div>{% endfor %}</dl>{% if item["styles"] %}<ul class="plain-list">{% for label, selected in item["styles"].items() %}<li><strong>{{ label|ur }}:</strong> {{ selected if selected is string else ('ہاں' if selected else 'نہیں') }}</li>{% endfor %}</ul>{% endif %}</details>
 </article>
 {% endfor %}
 </div></section>

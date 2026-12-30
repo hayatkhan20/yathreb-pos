@@ -39,7 +39,7 @@ STANDARD_MEASUREMENT_TEMPLATES = {
     },
     "Shalwar Kameez": {
         "measurements": ("Kameez Length", "Shoulder", "Sleeves", "Collar", "Chest", "Arm-hole", "Shalwar Length", "Paincha"),
-        "styles": ("Collar", "Patti", "Cuff", "Front Pocket", "Side Pocket", "Shalwar Pocket", "Daman"),
+        "styles": ("Collar", "Patti", "Cuff", "Front Pocket", "Shalwar Pocket", "Chak", "Dado", "Zip", "Design", "Plain Band"),
     },
     "Shirt": {
         "measurements": ("Length", "Shoulder", "Sleeves", "Collar", "Chest", "Arm-hole"),
@@ -48,7 +48,7 @@ STANDARD_MEASUREMENT_TEMPLATES = {
 }
 CUSTOM_GARMENT_CATEGORY = "Other / Custom Item"
 GARMENT_CATEGORIES = tuple(STANDARD_MEASUREMENT_TEMPLATES) + (CUSTOM_GARMENT_CATEGORY,)
-TAILORING_STATUSES = ("Received", "In Progress", "Ready", "Delivered")
+TAILORING_STATUSES = ("Received", "In Progress", "Stitched", "Delivered")
 _LABELS = {
     "product": "products",
     "brand": "brands",
@@ -570,7 +570,8 @@ def assign_tailor(connection, tailoring_order_id, tailoring_item_id, tailor_id, 
     user_id = _id(user_id, "user")
     with _write_transaction(connection):
         item = connection.execute(
-            """SELECT ti.id FROM tailoring_items ti
+            """SELECT ti.id, w.wage FROM tailoring_items ti
+               JOIN work_items w ON w.item_id = ti.id
                JOIN tailoring_orders t ON t.id = ti.order_id
                JOIN sales sa ON sa.id = t.sale_id
                WHERE ti.id = ? AND ti.order_id = ? AND sa.status = 'finalized'""",
@@ -578,6 +579,8 @@ def assign_tailor(connection, tailoring_order_id, tailoring_item_id, tailor_id, 
         ).fetchone()
         if item is None:
             raise DomainError("Choose a garment from this finalized tailoring order.")
+        if item["wage"] is not None:
+            raise DomainError("Completed work has already been credited to the Tailor.")
         if connection.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone() is None:
             raise DomainError("Sign in again before assigning a Tailor.")
         if tailor_id is None:
@@ -762,7 +765,7 @@ def _template_styles(category, values):
 
 
 def save_measurements(connection, *, customer_id, garment_category, measurements,
-                      styles=None, custom_description="", notes=""):
+                      styles=None, custom_description="", notes="", details=None):
     customer_id = _id(customer_id, "customer")
     garment_category, custom_description = _garment(garment_category, custom_description)
     if garment_category in STANDARD_MEASUREMENT_TEMPLATES:
@@ -773,6 +776,23 @@ def save_measurements(connection, *, customer_id, garment_category, measurements
         if styles not in (None, {}):
             raise DomainError("Other / Custom Item uses flexible measurements and notes, not a standard style template.")
         styles_json = "{}"
+    if details:
+        from .urdu import EXTRAS
+        if garment_category != "Shalwar Kameez" or not isinstance(details, dict):
+            raise DomainError("Unexpected measurement details.")
+        saved = json.loads(styles_json)
+        for label, value in details.items():
+            kind = EXTRAS.get(label)
+            value = _record_text(value, "style detail", 40, required=True)
+            if kind == "inch":
+                _measurements({label: value})
+            elif kind == "count":
+                if not re.fullmatch(r"[0-9]{1,2}", value):
+                    raise DomainError("Enter a whole pocket count (0–99).")
+            elif kind != "text" and (not isinstance(kind, tuple) or value not in kind):
+                raise DomainError("Choose a valid style option.")
+            saved[label] = value
+        styles_json = json.dumps(saved, ensure_ascii=False, sort_keys=True)
     notes = _record_text(notes, "measurement notes", 1000)
     with _write_transaction(connection):
         _customer(connection, customer_id)
@@ -911,6 +931,23 @@ def get_sale_variant(connection, *, product_id, brand_id, article_id, colour_id,
     return dict(_sale_variant(connection, variant["id"]))
 
 
+def _sale_prices(item, variant, quantity):
+    # A cut's agreed price is exact. Its rounded display rate never feeds back into the bill.
+    price = item.get("unit_price")
+    if "cut_total" in item:
+        if variant["product_id"] != FABRIC_PRODUCT_ID or price is not None:
+            raise DomainError("Only Fabric accepts a cut total instead of a unit price.")
+        total = _money(item["cut_total"], "the fabric selling price", MAX_UNIT_PRICE)
+        rate = (total * SCALE + quantity // 2) // quantity
+        return _money(rate, "the calculated metre price", MAX_UNIT_PRICE), total
+    if price is None:
+        price = variant["default_selling_price"]
+        if price is None:
+            raise DomainError("Set a default selling price or enter a price for every bill item.")
+    price = _money(price, "the unit selling price", MAX_UNIT_PRICE)
+    return price, (quantity * price + SCALE // 2) // SCALE
+
+
 def quote_sale_items(connection, items):
     """Revalidate draft lines and calculate display totals without saving a sale."""
     if not isinstance(items, (list, tuple)) or not 1 <= len(items) <= MAX_SALE_LINES:
@@ -924,14 +961,7 @@ def quote_sale_items(connection, items):
         quantity = _quantity(item.get("quantity"), variant["unit"])
         if quantity > MAX_SALE_LINE_QUANTITY:
             raise DomainError("A sale-line quantity exceeds the supported engineering limit.")
-        requested_price = item.get("unit_price")
-        if requested_price is None:
-            unit_price = variant["default_selling_price"]
-            if unit_price is None:
-                raise DomainError("Set a default selling price or enter a price for every bill item.")
-        else:
-            unit_price = _money(requested_price, "the unit selling price", MAX_UNIT_PRICE)
-        line_total = (quantity * unit_price + SCALE // 2) // SCALE
+        unit_price, line_total = _sale_prices(item, variant, quantity)
         prior_balance = projected.get(variant["id"], variant["current_balance"])
         projected_balance = prior_balance - quantity
         projected[variant["id"]] = projected_balance
@@ -941,6 +971,7 @@ def quote_sale_items(connection, items):
             quantity=quantity,
             unit_price=unit_price,
             line_total=line_total,
+            cut_priced='cut_total' in item,
             projected_balance=projected_balance,
             makes_negative=projected_balance < 0,
         )
@@ -989,14 +1020,7 @@ def finalize_sale(connection, *, items, discount, paid_amount, customer_name="",
             quantity = _quantity(item.get("quantity"), variant["unit"])
             if quantity > MAX_SALE_LINE_QUANTITY:
                 raise DomainError("A sale-line quantity exceeds the supported engineering limit.")
-            requested_price = item.get("unit_price")
-            if requested_price is None:
-                unit_price = variant["default_selling_price"]
-                if unit_price is None:
-                    raise DomainError("Set a default selling price or enter a price for every sale item.")
-            else:
-                unit_price = _money(requested_price, "the unit selling price", MAX_UNIT_PRICE)
-            line_total = (quantity * unit_price + SCALE // 2) // SCALE
+            unit_price, line_total = _sale_prices(item, variant, quantity)
             normalized_items.append(
                 {
                     "line_number": line_number,
@@ -1011,7 +1035,7 @@ def finalize_sale(connection, *, items, discount, paid_amount, customer_name="",
                     "line_number": line_number,
                     "variant_id": variant_id,
                     "quantity": quantity,
-                    "requested_unit_price": requested_price,
+                    "requested_unit_price": item.get("unit_price"), "cut_total": item.get("cut_total"),
                 }
             )
 
@@ -1151,18 +1175,11 @@ def _normalize_combined_product_items(connection, items):
         quantity = _quantity(item.get("quantity"), variant["unit"])
         if quantity > MAX_SALE_LINE_QUANTITY:
             raise DomainError("A product-line quantity exceeds the supported engineering limit.")
-        requested_price = item.get("unit_price")
-        if requested_price is None:
-            unit_price = variant["default_selling_price"]
-            if unit_price is None:
-                raise DomainError("Set a default selling price or enter a price for every product item.")
-        else:
-            unit_price = _money(requested_price, "the unit selling price", MAX_UNIT_PRICE)
-        line_total = (quantity * unit_price + SCALE // 2) // SCALE
+        unit_price, line_total = _sale_prices(item, variant, quantity)
         normalized.append({"line_number": line_number, "variant": variant, "quantity": quantity,
                            "unit_price": unit_price, "line_total": line_total})
         digest_items.append({"line_number": line_number, "variant_id": variant_id,
-                             "quantity": quantity, "requested_unit_price": requested_price})
+                             "quantity": quantity, "requested_unit_price": item.get("unit_price"), "cut_total": item.get("cut_total")})
     return normalized, digest_items
 
 
@@ -1513,13 +1530,14 @@ def get_tailoring_order(connection, tailoring_order_id):
     result = dict(order)
     result["items"] = []
     for row in connection.execute(
-        """SELECT ti.*, mr.revision_number AS measurement_revision_number,
+        """SELECT ti.*, w.status AS work_status, w.wage, mr.revision_number AS measurement_revision_number,
                   si.product AS source_product, si.brand AS source_brand,
                   si.article AS source_article, si.colour AS source_colour,
                   si.size AS source_size, source_sale.bill_number AS source_bill_number,
                   tia.tailor_id, tr.name AS tailor_name, tr.mobile AS tailor_mobile,
                   tr.active AS tailor_active, tia.assigned_at AS tailor_assigned_at
            FROM tailoring_items ti
+           JOIN work_items w ON w.item_id = ti.id
            JOIN measurement_revisions mr ON mr.id = ti.measurement_revision_id
            LEFT JOIN sale_items si ON si.id = ti.source_sale_item_id
            LEFT JOIN sales source_sale ON source_sale.id = si.sale_id
@@ -1541,7 +1559,7 @@ def list_tailoring_orders(connection, search="", status="", limit=200, customer_
         raise DomainError("Choose a tailoring-history limit between 1 and 500.")
     search = _sales_search(search)
     if status not in ("",) + TAILORING_STATUSES:
-        raise DomainError("Choose Received, In Progress, Ready or Delivered as the status.")
+        raise DomainError("Choose Received, In Progress, Stitched or Delivered as the status.")
     parameters = []
     conditions = ["sa.status = 'finalized'"]
     if customer_id is not None:
@@ -1592,16 +1610,85 @@ def list_tailoring_orders(connection, search="", status="", limit=200, customer_
     )]
 
 
-def update_tailoring_status(connection, tailoring_order_id, status):
-    tailoring_order_id = _id(tailoring_order_id, "tailoring order")
+def update_tailoring_status(connection, tailoring_order_id, status, item_id=None):
+    """Credit each completed line exactly once. Never mutate a finalized sale."""
+    order_id = _id(tailoring_order_id, "tailoring order")
     if status not in TAILORING_STATUSES:
-        raise DomainError("Choose Received, In Progress, Ready or Delivered.")
+        raise DomainError("Choose a valid stitching status.")
     with _write_transaction(connection):
-        cursor = connection.execute(
-            "UPDATE tailoring_orders SET status = ? WHERE id = ?", (status, tailoring_order_id)
-        )
-        if cursor.rowcount != 1:
-            raise DomainError("Choose an existing tailoring order.")
+        order = get_tailoring_order(connection, order_id)
+        lines = order["items"]
+        targets = [line for line in lines if item_id is None or line["id"] == item_id]
+        if not targets:
+            raise DomainError("Choose a garment from this order.")
+        for line in targets:
+            if line["work_status"] == status:
+                continue
+            if TAILORING_STATUSES.index(status) != TAILORING_STATUSES.index(line["work_status"]) + 1:
+                raise DomainError("Choose the next stitching stage. Refresh if this record changed.")
+            wage = line["wage"]
+            if status == "Stitched":
+                if line["tailor_id"] is None:
+                    raise DomainError("Assign a Tailor before marking this garment stitched.")
+                rate = connection.execute("SELECT rate FROM wage_rates WHERE category = ?",
+                                          (line["garment_category"],)).fetchone()
+                if rate is None:
+                    raise DomainError("Set the garment wage under Tailors before marking it stitched.")
+                wage = rate["rate"]
+            connection.execute("UPDATE work_items SET status = ?, wage = ? WHERE item_id = ?",
+                               (status, wage, line["id"]))
+            line["work_status"] = status
+        stages = {line["work_status"] for line in lines}
+        overall = ("Delivered" if stages == {"Delivered"} else
+                   "Stitched" if stages <= {"Stitched", "Delivered"} else
+                   "Received" if stages == {"Received"} else "In Progress")
+        connection.execute("UPDATE tailoring_orders SET status = ? WHERE id = ?", (overall, order_id))
+
+
+def save_wage(connection, category, rate):
+    if category not in GARMENT_CATEGORIES or not _money(rate, "wage", MAX_UNIT_PRICE):
+        raise DomainError("Select a garment and enter a positive wage.")
+    with _write_transaction(connection):
+        connection.execute("""INSERT INTO wage_rates(category, rate) VALUES (?, ?)
+                            ON CONFLICT(category) DO UPDATE SET rate = excluded.rate""",
+                           (category, rate))
+
+
+def pay_tailor(connection, tailor_id, amount, note, user_id, request_key):
+    key = _request_key(request_key, "Tailor payment")
+    note = _record_text(note, "payment reason", 500)
+    if not note or not _money(amount, "payment", MAX_UNIT_PRICE):
+        raise DomainError("Enter a positive payment and a reason.")
+    with _write_transaction(connection):
+        existing = connection.execute(
+            "SELECT tailor_id, amount, note, user_id FROM tailor_payments WHERE request_key = ?", (key,)
+        ).fetchone()
+        values = (tailor_id, amount, note, user_id)
+        if existing:
+            if tuple(existing) != values:
+                raise DomainError("Payment already recorded with different details. Reload the account.")
+            return
+        connection.execute("""INSERT INTO tailor_payments(tailor_id, amount, note, user_id, request_key)
+                            VALUES (?, ?, ?, ?, ?)""", (*values, key))
+
+
+def work_account(connection, tailor_id):
+    jobs = [dict(row) for row in connection.execute(
+        """SELECT ti.order_id, ti.id, ti.garment_category, ti.custom_description,
+                  ti.quantity / 1000 AS pieces, t.tailoring_number, t.promised_date,
+                  a.assigned_at, w.status, w.wage
+           FROM tailoring_item_assignments a JOIN tailoring_items ti ON ti.id = a.tailoring_item_id
+           JOIN tailoring_orders t ON t.id = ti.order_id JOIN work_items w ON w.item_id = ti.id
+           WHERE a.tailor_id = ? ORDER BY w.wage IS NOT NULL, t.promised_date, ti.id""", (tailor_id,)
+    )]
+    payments = connection.execute(
+        "SELECT * FROM tailor_payments WHERE tailor_id = ? ORDER BY id DESC", (tailor_id,)
+    ).fetchall()
+    earned = sum(row["pieces"] * (row["wage"] or 0) for row in jobs)
+    paid = sum(row["amount"] for row in payments)
+    return dict(jobs=jobs, payments=payments, earned=earned, paid=paid, balance=earned-paid,
+                pending=sum(row["pieces"] for row in jobs if row["wage"] is None),
+                completed=sum(row["pieces"] for row in jobs if row["wage"] is not None))
 
 
 def bill_outstanding_balance(connection, sale_id):

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ tailor.name }} · Tailor account{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>{{ tailor.name }} · Tailor account</h1><a href="{{ url_for('web.tailors') }}">All Tailors</a></div>
+<section class="card">
+  <dl class="record-grid">
+    <div><dt>Completed / pending pieces</dt><dd>{{ account.completed }} / {{ account.pending }}</dd></div>
+    <div><dt>Earned</dt><dd>PKR {{ account.earned|pkr }}</dd></div>
+    <div><dt>Paid</dt><dd>PKR {{ account.paid|pkr }}</dd></div>
+    <div><dt>{{ 'Advance remaining' if account.balance < 0 else 'Amount due' }}</dt><dd>PKR {{ account.balance|abs|pkr }}</dd></div>
+  </dl>
+  <h2>Record payment or advance</h2>
+  <form method="post" class="filter-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="request_key" value="{{ request_key }}">
+    <div class="field"><label for="amount">Amount (PKR)</label><input id="amount" name="amount" inputmode="decimal" value="{{ request.form.get('amount','') }}" required></div>
+    <div class="field"><label for="note">Payment reason</label><input id="note" name="note" maxlength="500" value="{{ request.form.get('note','') }}" required></div>
+    <div class="form-actions"><button class="primary">Record payment</button></div>
+  </form>
+  {% if error %}<p class="alert error">{{ error }}</p>{% elif request.args.get('saved') %}<p class="alert success">Payment recorded.</p>{% endif %}
+</section>
+<section class="card table-card">
+  <h2>Assigned garments</h2>
+  <div class="table-wrap"><table><thead><tr><th>Order</th><th>Garment</th><th>Pieces</th><th>Assigned</th><th>Promised</th><th>Status</th><th>Earned (PKR)</th></tr></thead>
+  <tbody>{% for job in account.jobs %}
+    <tr><td><a href="{{ url_for('web.tailoring_order_detail', tailoring_order_id=job.order_id, _anchor='garment-' ~ job.id) }}">{{ job.tailoring_number }}</a></td>
+      <td>{{ job.custom_description or job.garment_category }}</td><td>{{ job.pieces }}</td><td>{{ job.assigned_at[:10] }} UTC</td>
+      <td>{{ job.promised_date }}</td><td>{{ job.status }}</td><td>{{ (job.wage * job.pieces)|pkr if job.wage else '—' }}</td></tr>
+  {% else %}<tr><td colspan="7">No assigned garments.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+<section class="card table-card"><h2>Payment history</h2>
+  <div class="table-wrap"><table><thead><tr><th>Date (UTC)</th><th>Paid (PKR)</th><th>Reason</th></tr></thead>
+  <tbody>{% for payment in account.payments %}<tr><td>{{ payment.created_at }}</td><td>{{ payment.amount|pkr }}</td><td>{{ payment.note }}</td></tr>
+  {% else %}<tr><td colspan="3">No payments recorded.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

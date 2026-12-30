@@ -1,9 +1,9 @@
--- Schema 5: schema 4 plus Tailor records and per-garment current assignment.
+-- Schema 6: fresh shop database with per-garment work, wages and fabric cut totals.
 CREATE TABLE settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
-INSERT INTO settings (key, value) VALUES ('schema_identity', 'tailor-assignments-v5');
+INSERT INTO settings (key, value) VALUES ('schema_identity', 'shop-work-v6');
 
 CREATE TABLE users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -203,7 +203,8 @@ CREATE TABLE sale_items (
     size TEXT,
     UNIQUE (sale_id, line_number),
     CHECK (unit = 'metre' OR quantity % 1000 = 0),
-    CHECK (line_total = CAST((quantity * unit_price + 500) / 1000 AS INTEGER))
+    CHECK (line_total = CAST((quantity * unit_price + 500) / 1000 AS INTEGER)
+        OR (unit = 'metre' AND unit_price = (line_total * 1000 + quantity / 2) / quantity))
 );
 CREATE INDEX sale_items_sale ON sale_items (sale_id, line_number);
 CREATE INDEX sale_items_variant ON sale_items (variant_id, id);
@@ -274,7 +275,7 @@ CREATE TABLE tailoring_orders (
         promised_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
     ),
     notes TEXT NOT NULL DEFAULT '' CHECK (length(notes) <= 2000),
-    status TEXT NOT NULL DEFAULT 'Received' CHECK (status IN ('Received', 'In Progress', 'Ready', 'Delivered')),
+    status TEXT NOT NULL DEFAULT 'Received' CHECK (status IN ('Received', 'In Progress', 'Stitched', 'Delivered')),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE INDEX tailoring_orders_number ON tailoring_orders (tailoring_number);
@@ -342,6 +343,45 @@ CREATE TABLE tailoring_item_assignments (
 );
 CREATE INDEX tailoring_item_assignments_tailor
     ON tailoring_item_assignments (tailor_id, tailoring_item_id);
+
+-- Operational progress stays separate from the immutable customer order.
+CREATE TABLE wage_rates (
+    category TEXT PRIMARY KEY NOT NULL,
+    rate INTEGER NOT NULL CHECK (typeof(rate) = 'integer' AND rate BETWEEN 1 AND 1000000000)
+);
+CREATE TABLE work_items (
+    item_id INTEGER PRIMARY KEY REFERENCES tailoring_items(id),
+    status TEXT NOT NULL DEFAULT 'Received' CHECK (status IN ('Received','In Progress','Stitched','Delivered')),
+    wage INTEGER CHECK (typeof(wage) = 'integer' AND wage BETWEEN 1 AND 1000000000 OR wage IS NULL),
+    CHECK ((status IN ('Stitched','Delivered')) = (wage IS NOT NULL))
+);
+CREATE TRIGGER start_work AFTER INSERT ON tailoring_items
+BEGIN INSERT INTO work_items (item_id) VALUES (NEW.id); END;
+
+CREATE TRIGGER protect_earned_wage BEFORE UPDATE ON work_items
+WHEN OLD.wage IS NOT NULL AND (NEW.wage IS NOT OLD.wage OR NEW.status != 'Delivered')
+BEGIN SELECT RAISE(ABORT, 'Completed work has already been credited.'); END;
+CREATE TRIGGER protect_earned_assignment BEFORE UPDATE ON tailoring_item_assignments
+WHEN EXISTS (SELECT 1 FROM work_items WHERE item_id = OLD.tailoring_item_id AND wage IS NOT NULL)
+BEGIN SELECT RAISE(ABORT, 'Completed work cannot be reassigned.'); END;
+CREATE TRIGGER protect_earned_assignment_delete BEFORE DELETE ON tailoring_item_assignments
+WHEN EXISTS (SELECT 1 FROM work_items WHERE item_id = OLD.tailoring_item_id AND wage IS NOT NULL)
+BEGIN SELECT RAISE(ABORT, 'Completed work cannot be unassigned.'); END;
+
+CREATE TABLE tailor_payments (
+    id INTEGER PRIMARY KEY,
+    tailor_id INTEGER NOT NULL REFERENCES tailors(id),
+    amount INTEGER NOT NULL CHECK (typeof(amount) = 'integer' AND amount BETWEEN 1 AND 1000000000),
+    note TEXT NOT NULL CHECK (length(trim(note)) BETWEEN 1 AND 500),
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    request_key TEXT NOT NULL UNIQUE CHECK(length(request_key) BETWEEN 16 AND 128),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX payments_by_tailor ON tailor_payments(tailor_id, id);
+CREATE TRIGGER payouts_fixed BEFORE UPDATE ON tailor_payments
+BEGIN SELECT RAISE(ABORT, 'Tailor payments are final.'); END;
+CREATE TRIGGER payouts_no_delete BEFORE DELETE ON tailor_payments
+BEGIN SELECT RAISE(ABORT, 'Tailor payments are final.'); END;
 
 CREATE TABLE payment_sequence (
     id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -692,4 +732,4 @@ BEGIN SELECT RAISE(ABORT, 'Saved stock movements cannot be edited.'); END;
 CREATE TRIGGER stock_movements_no_delete BEFORE DELETE ON stock_movements
 BEGIN SELECT RAISE(ABORT, 'Saved stock movements cannot be deleted.'); END;
 
-PRAGMA user_version = 5;
+PRAGMA user_version = 6;

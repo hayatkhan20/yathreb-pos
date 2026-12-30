@@ -1217,6 +1217,44 @@
       }
     }
 
+    function cutRate(total, length) {
+      return (total * 1000n + length / 2n) / length;
+    }
+
+    function showCutRate() {
+      const output = variantPanel.querySelector("[data-cut-rate]");
+      output.textContent = "";
+      if (!currentVariant?.is_fabric) return;
+      const total = parseMoney(linePrice.value);
+      const length = parseQuantity(lineQuantity.value, "metre");
+      if (total !== null && length) {
+        output.textContent = "PKR " + formatMoney(cutRate(total, length)) + " per metre";
+      }
+    }
+
+    function configurePricing() {
+      const fabric = Boolean(currentVariant?.is_fabric);
+      variantPanel.querySelectorAll("[data-unit-only]").forEach(node => { node.hidden = fabric; });
+      variantPanel.querySelector("[data-cut-only]").hidden = !fabric;
+      variantPanel.querySelector("[data-length-options]").hidden = !fabric;
+      variantPanel.querySelector('label[for="line_quantity"]').textContent =
+        fabric ? "Fabric length (metres)" : "Quantity";
+      defaultPrice.disabled = fabric;
+      variantPanel.querySelector('[value="save_default"]').disabled = fabric;
+      addProductButton.disabled = false;
+      showCutRate();
+    }
+
+    variantPanel.querySelectorAll("[data-length]").forEach(button => {
+      button.addEventListener("click", () => {
+        lineQuantity.value = button.dataset.length;
+        lineQuantity.dispatchEvent(new Event("input"));
+        if (!lineQuantity.value) lineQuantity.focus({ preventScroll: true });
+      });
+    });
+    linePrice.addEventListener("input", showCutRate);
+    lineQuantity.addEventListener("input", showCutRate);
+
     function showVariant(data) {
       currentVariant = data;
       variantPanel.hidden = false;
@@ -1226,7 +1264,7 @@
       variantPanel.dataset.isFabric = data.is_fabric ? "true" : "false";
       variantPanel.dataset.currentBalance = String(data.current_balance);
       variantPanel.dataset.unit = data.unit;
-      variantPanel.dataset.defaultPrice = data.default_selling_price === null
+      variantPanel.dataset.savedPrice = data.default_selling_price === null
         ? ""
         : String(data.default_selling_price);
       variantDescription.textContent = data.description;
@@ -1237,8 +1275,9 @@
         ? "Not set"
         : `PKR ${data.default_selling_price_display}`;
       defaultPrice.value = data.default_selling_price_input;
-      linePrice.value = data.default_selling_price_input;
+      linePrice.value = data.is_fabric ? "" : data.default_selling_price_input;
       lineQuantity.value = "";
+      configurePricing();
       lineQuantity.placeholder = data.unit === "metre" ? "0.000" : "0";
       quantityHint.textContent = data.unit === "metre"
         ? "Metres allow up to three decimal places."
@@ -1670,7 +1709,8 @@
         lineQuantity.setCustomValidity("");
         return;
       }
-      if (price === null || price > 1000000000n) {
+      if (price === null || price > 1000000000n ||
+          (currentVariant.is_fabric && cutRate(price, quantity) > 1000000000n)) {
         linePrice.setCustomValidity("Enter a valid PKR selling price with up to two decimal places.");
         linePrice.reportValidity();
         linePrice.setCustomValidity("");
@@ -1687,12 +1727,15 @@
       const item = {
         variant_id: String(currentVariant.id),
         quantity: formatQuantity(quantity),
-        unit_price: Number(price),
+        ...(currentVariant.is_fabric ? {cut_total: Number(price)} : {unit_price: Number(price)}),
       };
       items.push(item);
       billItemsInput.value = JSON.stringify(items);
-      const lineTotal = (quantity * price + 500n) / 1000n;
-      appendBillRow(item, lineTotal, projected);
+      const lineTotal = currentVariant.is_fabric ? price : (quantity * price + 500n) / 1000n;
+      const unitPrice = currentVariant.is_fabric ? cutRate(price, quantity) : price;
+      appendBillRow({ ...item, unit_price: unitPrice }, lineTotal, projected);
+      if (currentVariant.is_fabric) linePrice.value = "";
+      showCutRate();
       const totalLines = billLines.querySelectorAll("[data-bill-line]").length;
       lineCount.textContent = `${totalLines} item${totalLines === 1 ? "" : "s"}`;
       lineQuantity.value = "";
@@ -1738,11 +1781,12 @@
         is_fabric: variantPanel.dataset.isFabric === "true",
         unit: variantPanel.dataset.unit,
         current_balance: variantPanel.dataset.currentBalance,
-        default_selling_price: variantPanel.dataset.defaultPrice
-          ? Number(variantPanel.dataset.defaultPrice)
+        default_selling_price: variantPanel.dataset.savedPrice
+          ? Number(variantPanel.dataset.savedPrice)
           : null,
       };
     }
+    configurePricing();
     applySaleMode();
     updateTotals();
     updateCurrentBillSummary();

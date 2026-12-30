@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from shop.db import connect_database, initialize_database
+from shop.urdu import EXTRAS
 from shop.inventory import (
     CUSTOM_GARMENT_CATEGORY,
     STANDARD_MEASUREMENT_TEMPLATES,
@@ -100,14 +101,18 @@ class TailoringTemplateRateTests(unittest.TestCase):
             "Shalwar Kameez": {
                 "measurements": ["Kameez Length", "Shoulder", "Sleeves", "Collar", "Chest",
                                  "Arm-hole", "Shalwar Length", "Paincha"],
-                "styles": ["Collar", "Patti", "Cuff", "Front Pocket", "Side Pocket",
-                           "Shalwar Pocket", "Daman"],
+                "styles": ["Collar", "Patti", "Cuff", "Front Pocket", "Shalwar Pocket",
+                           "Chak", "Dado", "Zip", "Design", "Plain Band"],
             },
             "Shirt": {
                 "measurements": ["Length", "Shoulder", "Sleeves", "Collar", "Chest", "Arm-hole"],
                 "styles": ["Collar", "Patti", "Cuff", "Front Pocket", "Daman"],
             },
         }, templates)
+        # The Urdu slip captures pocket count and hem shape instead of yes/no flags.
+        self.assertEqual("count", EXTRAS["Pocket count"])
+        self.assertEqual(("گول", "چورس"), EXTRAS["Hem shape"])
+        self.assertEqual("inch", EXTRAS["Hem width"])
         self.assertNotIn(CUSTOM_GARMENT_CATEGORY, templates)
         self.assertEqual(templates["Pakistani Waistcoat"], templates["Three-Piece Waistcoat"])
         self.assertEqual(templates["Coat"], templates["Sherwani"])

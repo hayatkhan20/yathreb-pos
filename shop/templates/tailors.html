@@ -4,6 +4,21 @@
 <div class="page-heading">
   <div><p class="eyebrow">Setup</p><h1>Tailors</h1><p>Add the people who receive stitching work. Inactive Tailors remain on earlier orders but are hidden from new assignments.</p></div>
 </div>
+<details class="card">
+  <summary><strong>Tailor wages per piece</strong> · Same for all Tailors</summary>
+  <p>These are not customer prices. The rate in effect when marked Stitched is saved permanently.</p>
+  {% for category in categories %}
+    <form method="post" class="field-row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="wage">
+      <input type="hidden" name="category" value="{{ category }}">
+      <div class="field"><label for="wage-{{ loop.index }}">{{ category }} (PKR)</label>
+        <input id="wage-{{ loop.index }}" name="wage" inputmode="decimal" placeholder="Not set" required
+               value="{{ wages[category]|pkr|replace(',', '') if category in wages else '' }}"></div>
+      <div class="form-actions"><button class="secondary small">Save wage</button></div>
+    </form>
+  {% endfor %}
+</details>
 {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
 {% if notice %}<div class="alert success" role="status">{{ notice }}</div>{% endif %}
 
@@ -25,7 +40,7 @@
     <thead><tr><th>Name</th><th>Mobile</th><th>Status</th><th>Availability</th></tr></thead>
     <tbody>
       {% for tailor in tailors %}<tr>
-        <td><strong>{{ tailor.name }}</strong></td>
+        <td><a href="{{ url_for('web.work_ledger', tailor_id=tailor.id) }}"><strong>{{ tailor.name }}</strong> · Account</a></td>
         <td>{{ tailor.mobile or 'Not recorded' }}</td>
         <td><span class="status-badge">{{ 'Active' if tailor.active else 'Inactive' }}</span></td>
         <td>
