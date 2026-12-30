@@ -165,7 +165,11 @@ class CustomerMeasurementWebTests(unittest.TestCase):
             )
         self.sign_in()
         page = self.client.get(f"/customers/{customer['customer_id']}").get_data(as_text=True)
-        self.assertIn("Outstanding: PKR 1,000.00", page)
+        self.assertIn("Total outstanding", page)
+        self.assertIn("PKR 1,000.00", page)
+        self.assertIn(f'href="/billing?customer_id={customer["customer_id"]}"', page)
+        billing = self.client.get("/billing", query_string={"customer_id": customer["customer_id"]}).get_data(as_text=True)
+        self.assertIn(f'name="customer_id" value="{customer["customer_id"]}" data-billing-customer-id', billing)
 
     def test_all_seven_authoritative_templates_render_with_dynamic_selector_and_fallback(self):
         customer = self.customer()
@@ -323,14 +327,14 @@ class CustomerMeasurementWebTests(unittest.TestCase):
         self.sign_in()
         customer_page = self.client.get("/customers").get_data(as_text=True)
         self.assertIn('href="/customers" aria-current="page">Customers</a>', customer_page)
-        self.assertIn('<span class="sidebar-group-label">Setup</span>', customer_page)
-        self.assertIn('href="/measurements">Measurements</a>', customer_page)
+        self.assertIn('href="/settings">Settings</a>', customer_page)
+        self.assertNotIn('href="/measurements">Measurements</a>', customer_page)
         measurement_page = self.client.get(
             f"/customers/{customer['customer_id']}/measurements"
         ).get_data(as_text=True)
-        self.assertIn('href="/measurements" aria-current="page">Measurements</a>', measurement_page)
+        self.assertIn('href="/customers" aria-current="page">Customers</a>', measurement_page)
         rate_page = self.client.get("/stitching-rates").get_data(as_text=True)
-        self.assertIn('href="/stitching-rates" aria-current="page">Stitching Rates</a>', rate_page)
+        self.assertIn('href="/settings" aria-current="page">Settings</a>', rate_page)
 
     def test_existing_inventory_billing_and_sales_pages_still_render(self):
         self.sign_in()

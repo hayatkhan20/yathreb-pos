@@ -7,8 +7,8 @@
     <h1>Stock history</h1>
     <p>Each row is a permanent stock entry with the names saved at entry time.</p>
   </div>
-  <a class="button primary" href="{{ url_for('web.stock') }}">Add stock</a>
 </div>
+{% include "_inventory_tabs.html" %}
 
 {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
 

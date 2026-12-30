@@ -5,10 +5,10 @@
   <div>
     <p class="eyebrow">Inventory</p>
     <h1>Current stock</h1>
-    <p>Balances are calculated from saved stock movements for each valid, complete product chain.</p>
+    <p>Available stock by product and brand.</p>
   </div>
-  <a class="button primary" href="{{ url_for('web.stock') }}">Add stock</a>
 </div>
+{% include "_inventory_tabs.html" %}
 
 {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
 

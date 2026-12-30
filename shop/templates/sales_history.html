@@ -3,17 +3,16 @@
 {% block content %}
 <div class="page-heading">
   <div>
-    <p class="eyebrow">Sales</p>
     <h1>Sales history</h1>
-    <p>Finalized bills are immutable. Opening or printing a saved bill does not deduct stock again.</p>
+    <p>Find and reprint finalized bills.</p>
   </div>
   <a class="button primary" href="{{ url_for('web.billing') }}">New bill</a>
 </div>
 
-<nav class="report-links" aria-label="Sales record views">
-  <a class="button secondary" href="{{ url_for('web.sales_history') }}" aria-current="page">Sales history</a>
-  <a class="button secondary" href="{{ url_for('web.daily_sales') }}">Daily sales</a>
-  <a class="button secondary" href="{{ url_for('web.monthly_sales') }}">Monthly sales</a>
+<nav class="page-tabs" aria-label="Sales record views">
+  <a href="{{ url_for('web.sales_history') }}" aria-current="page">Sales history</a>
+  <a href="{{ url_for('web.daily_sales') }}">Daily sales</a>
+  <a href="{{ url_for('web.monthly_sales') }}">Monthly sales</a>
 </nav>
 
 {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}

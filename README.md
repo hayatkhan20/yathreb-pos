@@ -66,8 +66,10 @@ Important rules:
 ### Dashboard and navigation
 
 - Task-oriented Dashboard with New Sale as the primary action.
-- Direct access to Billing, Orders / Collection, Customers, Current Stock, Add Stock and Sales.
-- Secondary Setup group for Catalogue, Measurements, Stitching Rates and Tailors.
+- Direct access to Billing, Orders / Collection, Customers, Tailors, Inventory and Sales.
+- Inventory groups Current Stock, Add Stock and Stock History; Settings groups Catalogue Management and Stitching Rates.
+- A single customer register covers product, stitching and combined bills. Open the customer account for measurements, payments and tailoring orders, or start a bill with that customer selected.
+- Dashboard includes today's sales count, finalized bill totals and initial payments (not later collections).
 - Responsive mobile navigation and active-page states.
 
 ### Catalogue and inventory
@@ -155,7 +157,7 @@ Standard tailoring requires the Customer’s latest matching measurements and a 
 - Orders / Collection lists finalized tailoring orders.
 - Search by BILL number, TAIL number or Customer identity.
 - Order detail shows Customer, promised date, cloth source, measurements, bill values and current balance.
-- Tailors are maintained in a small Setup page and can be made inactive without changing old records.
+- Tailors are maintained in the Tailors section and can be made inactive without changing old records.
 - Each garment line may be assigned while billing or later from Order Detail.
 - Reassign or clear a Tailor until the garment is marked Stitched.
 - One assignment applies to every piece in that line; garments going to different Tailors should use separate bill lines.
@@ -189,7 +191,7 @@ The current implementation uses the browser print dialog. Silent printing and pr
 
 ### Read-only Tailor View
 
-A separate Tailor View is available at:
+The existing optional read-only browser view is retained for compatibility; it is not required for the current admin-only rollout. No mobile Tailor app is being developed for this release. The view is available at:
 
 ```text
 /tailor
@@ -418,7 +420,7 @@ Ran ... tests
 OK
 ```
 
-The previous v5 baseline passed 131 tests on Windows. Run the full suite again for v6 and verify a real 80 mm slip.
+The schema-v6 feature branch passed all 134 tests on Windows before the navigation refresh. Run the updated suite and check the UI and a real 80 mm slip before rollout.
 
 ## Backup and recovery
 

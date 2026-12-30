@@ -749,7 +749,16 @@ def index():
 
 @bp.get("/dashboard")
 def dashboard():
-    return render_template("dashboard.html")
+    today = datetime.now(SHOP_TIMEZONE).date()
+    totals = sales_report(
+        get_db(), _report_boundary(today), _report_boundary(today + timedelta(days=1))
+    )["totals"]
+    return render_template("dashboard.html", today=today.strftime("%d %b %Y"), totals=totals)
+
+
+@bp.get("/settings")
+def settings():
+    return render_template("settings.html")
 
 
 @bp.route("/stock", methods=["GET", "POST"])

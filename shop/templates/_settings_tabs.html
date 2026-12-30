@@ -1,0 +1,5 @@
+<nav class="page-tabs" aria-label="Settings sections">
+  <a href="{{ url_for('web.settings') }}">Settings overview</a>
+  <a href="{{ url_for('web.catalogue_page') }}"{% if request.endpoint == 'web.catalogue_page' %} aria-current="page"{% endif %}>Catalogue Management</a>
+  <a href="{{ url_for('web.stitching_rates') }}"{% if request.endpoint == 'web.stitching_rates' %} aria-current="page"{% endif %}>Stitching Rates</a>
+</nav>

@@ -10,10 +10,10 @@
   <a class="button primary" href="{{ url_for('web.billing') }}">New bill</a>
 </div>
 
-<nav class="report-links" aria-label="Sales record views">
-  <a class="button secondary" href="{{ url_for('web.sales_history') }}">Sales history</a>
-  <a class="button secondary" href="{{ url_for('web.daily_sales') }}"{% if mode == 'daily' %} aria-current="page"{% endif %}>Daily sales</a>
-  <a class="button secondary" href="{{ url_for('web.monthly_sales') }}"{% if mode == 'monthly' %} aria-current="page"{% endif %}>Monthly sales</a>
+<nav class="page-tabs" aria-label="Sales record views">
+  <a href="{{ url_for('web.sales_history') }}">Sales history</a>
+  <a href="{{ url_for('web.daily_sales') }}"{% if mode == 'daily' %} aria-current="page"{% endif %}>Daily sales</a>
+  <a href="{{ url_for('web.monthly_sales') }}"{% if mode == 'monthly' %} aria-current="page"{% endif %}>Monthly sales</a>
 </nav>
 
 {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
